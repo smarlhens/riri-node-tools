@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.8](https://github.com/smarlhens/riri-node-tools/compare/riri-node-lifecycle-v0.1.7...riri-node-lifecycle-v0.1.8) (2026-11-30)
+
+
+### Chores
+
+* **node-lifecycle:** refresh bundled data ([0065953](https://github.com/smarlhens/riri-node-tools/commit/0065953142ca7c161208358446f4419017b1cc32))
+* **node-lifecycle:** refresh bundled data ([163e626](https://github.com/smarlhens/riri-node-tools/commit/163e626a3cc014f61b926b0e60a93099e90d3f0b))
+* **node-lifecycle:** refresh bundled data ([989d2ff](https://github.com/smarlhens/riri-node-tools/commit/989d2ff8eeda235d9ddab8e0558970b36e39b0c8))
+
 ## [0.1.7](https://github.com/smarlhens/riri-node-tools/compare/riri-node-lifecycle-v0.1.6...riri-node-lifecycle-v0.1.7) (2026-11-08)
 
 
