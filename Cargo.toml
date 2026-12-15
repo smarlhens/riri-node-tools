@@ -29,7 +29,7 @@ console = "0.16.6"
 semver = "1.0.28"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = { version = "1.0.154", features = ["preserve_order"] }
-serde-saphyr = "2.1.1"
+serde-saphyr = "3.0.0"
 smallvec = "1.16.5"
 tracing = "0.1.44"
 thiserror = "2.0.21"
@@ -44,7 +44,7 @@ napi-build = "2.6.0"
 # test infrastructure
 criterion = { version = "0.8.2", features = ["html_reports"] }
 insta = "1.49.0"
-rstest = "0.28.0"
+rstest = "0.29.0"
 tempfile = "3.27.0"
 
 [profile.release]
