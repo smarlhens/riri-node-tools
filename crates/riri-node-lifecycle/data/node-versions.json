@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "fetched_at": "2026-12-21T14:23:30.138611551Z",
+  "fetched_at": "2026-12-28T15:41:57.449503272Z",
   "majors": {
     "4": {
       "major": 4,
@@ -3624,7 +3624,7 @@
       "maintenance_start": null,
       "end": "2030-04-30",
       "lowest": "27.0.0-alpha.0.0.0",
-      "highest": "27.0.0-alpha.0.4.0",
+      "highest": "27.0.0-alpha.0.5.0",
       "npm_at_lowest": "12.1.0",
       "npm_at_highest": "12.2.3",
       "npm_min_in_major": "12.1.0",
@@ -3658,6 +3658,11 @@
           "version": "27.0.0-alpha.0.4.0",
           "npm": "12.2.3",
           "date": "2026-12-17"
+        },
+        {
+          "version": "27.0.0-alpha.0.5.0",
+          "npm": "12.2.3",
+          "date": "2026-12-23"
         }
       ]
     }
