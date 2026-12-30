@@ -8,7 +8,7 @@ pub use remote::{NodeReleaseEntry, ScheduleEntry};
 
 use crate::{MajorInfo, ReleaseEntry, Status};
 use anyhow::Context;
-use chrono::{NaiveDate, Utc};
+use jiff::{Timestamp, civil::Date, tz::TimeZone};
 use semver::Version;
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 #[derive(Debug, Serialize)]
 pub struct AggregatedData {
     pub schema_version: u32,
-    pub fetched_at: chrono::DateTime<Utc>,
+    pub fetched_at: Timestamp,
     pub majors: BTreeMap<u32, MajorInfo>,
 }
 
@@ -90,7 +90,7 @@ pub fn aggregate_offline(index_raw: &str, schedule_raw: &str) -> anyhow::Result<
     let releases: Vec<NodeReleaseEntry> = serde_json::from_str(index_raw)?;
     let schedule: BTreeMap<String, ScheduleEntry> = serde_json::from_str(schedule_raw)?;
 
-    let mut by_major: BTreeMap<u32, Vec<(Version, Option<String>, NaiveDate)>> = BTreeMap::new();
+    let mut by_major: BTreeMap<u32, Vec<(Version, Option<String>, Date)>> = BTreeMap::new();
     for release in releases {
         let v = release
             .version
@@ -142,7 +142,10 @@ pub fn aggregate_offline(index_raw: &str, schedule_raw: &str) -> anyhow::Result<
 
         let info = MajorInfo {
             major,
-            status: derive_status_from_schedule(entry, Utc::now().date_naive()),
+            status: derive_status_from_schedule(
+                entry,
+                Timestamp::now().to_zoned_datetime(TimeZone::UTC).date(),
+            ),
             lts_codename: entry.codename.clone(),
             start: entry.start,
             lts_start: entry.lts,
@@ -160,12 +163,12 @@ pub fn aggregate_offline(index_raw: &str, schedule_raw: &str) -> anyhow::Result<
 
     Ok(AggregatedData {
         schema_version: 1,
-        fetched_at: Utc::now(),
+        fetched_at: Timestamp::now(),
         majors,
     })
 }
 
-fn derive_status_from_schedule(s: &ScheduleEntry, today: NaiveDate) -> Status {
+fn derive_status_from_schedule(s: &ScheduleEntry, today: Date) -> Status {
     if today < s.start {
         Status::Pending
     } else if today >= s.end {

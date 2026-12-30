@@ -5,7 +5,7 @@
 //! disjunct of an input range and returns a rewritten range plus a structured
 //! breakdown of dropped, bumped, and EOL-flagged disjuncts.
 
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use riri_node_lifecycle::{LifecycleData, Policy, Status};
 use riri_semver_range::{Op, ParsedRange, RangePart, VersionPrecision, split_by_major};
 use semver::Version;
@@ -21,7 +21,7 @@ pub enum RewriteError {
 pub struct PolicyContext<'a> {
     pub data: &'a LifecycleData,
     pub policy: Policy,
-    pub today: NaiveDate,
+    pub today: Date,
     pub allow_eol: bool,
     pub precision: VersionPrecision,
 }
@@ -29,7 +29,7 @@ pub struct PolicyContext<'a> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EolWarning {
     pub major: u32,
-    pub since: NaiveDate,
+    pub since: Date,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -281,7 +281,7 @@ mod tests {
             }
         }"#;
         let mut data = LifecycleData::parse(json).expect("parse fixture");
-        data.resolve_statuses(NaiveDate::from_ymd_opt(2026, 4, 29).expect("date"));
+        data.resolve_statuses(Date::new(2026, 4, 29).expect("date"));
         data
     }
 
@@ -289,7 +289,7 @@ mod tests {
         PolicyContext {
             data,
             policy,
-            today: NaiveDate::from_ymd_opt(2026, 4, 29).expect("date"),
+            today: Date::new(2026, 4, 29).expect("date"),
             allow_eol: false,
             precision: VersionPrecision::Major,
         }
@@ -340,7 +340,7 @@ mod tests {
         assert_eq!(result.eol_warnings[0].major, 18);
         assert_eq!(
             result.eol_warnings[0].since,
-            NaiveDate::from_ymd_opt(2025, 4, 30).expect("date")
+            Date::new(2025, 4, 30).expect("date")
         );
     }
 
