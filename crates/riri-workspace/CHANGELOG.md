@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.1.8](https://github.com/smarlhens/riri-node-tools/compare/riri-workspace-v0.1.7...riri-workspace-v0.1.8) (2026-12-30)
+
+
+### Bug Fixes
+
+* check the root package of pnpm workspaces ([b14e6e2](https://github.com/smarlhens/riri-node-tools/commit/b14e6e29232394156628a0e5e69838bbeaaa326f))
+
+
+### Chores
+
+* **deps:** bump rust dependencies ([aa318a9](https://github.com/smarlhens/riri-node-tools/commit/aa318a91d1e9b204f130102cb07b776261dc1052))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * riri-common bumped from 0.3.0 to 0.3.1
+
 ## [0.1.7](https://github.com/smarlhens/riri-node-tools/compare/riri-workspace-v0.1.6...riri-workspace-v0.1.7) (2026-11-08)
 
 

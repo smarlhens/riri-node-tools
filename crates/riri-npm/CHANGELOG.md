@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.2.3](https://github.com/smarlhens/riri-node-tools/compare/riri-npm-v0.2.2...riri-npm-v0.2.3) (2026-12-30)
+
+
+### Bug Fixes
+
+* scope pins & deprecation reports to each workspace project ([29a5a4f](https://github.com/smarlhens/riri-node-tools/commit/29a5a4ffbf0f712e568d1622aab2b81501b078c3))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * riri-common bumped from 0.3.0 to 0.3.1
+
 ## [0.2.2](https://github.com/smarlhens/riri-node-tools/compare/riri-npm-v0.2.1...riri-npm-v0.2.2) (2026-11-08)
 
 

@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.1.8](https://github.com/smarlhens/riri-node-tools/compare/riri-node-lifecycle-v0.1.7...riri-node-lifecycle-v0.1.8) (2026-12-30)
+
+
+### Code Refactoring
+
+* replace unmaintained chrono with jiff ([fd8f27f](https://github.com/smarlhens/riri-node-tools/commit/fd8f27f83c4d59a0148595fa5b009eaa977a167a))
+
+
+### Chores
+
+* **deps:** bump rust dependencies ([aa318a9](https://github.com/smarlhens/riri-node-tools/commit/aa318a91d1e9b204f130102cb07b776261dc1052))
+* **node-lifecycle:** refresh bundled data ([765a179](https://github.com/smarlhens/riri-node-tools/commit/765a17903111a09694abeb0c81abd2a5d62eab86))
+* **node-lifecycle:** refresh bundled data ([7cb5a7f](https://github.com/smarlhens/riri-node-tools/commit/7cb5a7f4a1939bd7e12003370c2eb9c4ed0f7729))
+* **node-lifecycle:** refresh bundled data ([831467e](https://github.com/smarlhens/riri-node-tools/commit/831467ec2a2627c714523baded5dfba94276981a))
+* **node-lifecycle:** refresh bundled data ([5e6b799](https://github.com/smarlhens/riri-node-tools/commit/5e6b7998e42fd14a5aac651e1cffcbf7b8158e18))
+* **node-lifecycle:** refresh bundled data ([0065953](https://github.com/smarlhens/riri-node-tools/commit/0065953142ca7c161208358446f4419017b1cc32))
+* **node-lifecycle:** refresh bundled data ([163e626](https://github.com/smarlhens/riri-node-tools/commit/163e626a3cc014f61b926b0e60a93099e90d3f0b))
+* **node-lifecycle:** refresh bundled data ([989d2ff](https://github.com/smarlhens/riri-node-tools/commit/989d2ff8eeda235d9ddab8e0558970b36e39b0c8))
+
 ## [0.1.7](https://github.com/smarlhens/riri-node-tools/compare/riri-node-lifecycle-v0.1.6...riri-node-lifecycle-v0.1.7) (2026-11-08)
 
 

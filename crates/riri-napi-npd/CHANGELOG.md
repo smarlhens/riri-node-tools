@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.2.3](https://github.com/smarlhens/riri-node-tools/compare/@smarlhens/npm-pin-dependencies-v1.2.2...@smarlhens/npm-pin-dependencies-v1.2.3) (2026-12-30)
+
+
+### Bug Fixes
+
+* check the root package of pnpm workspaces ([b14e6e2](https://github.com/smarlhens/riri-node-tools/commit/b14e6e29232394156628a0e5e69838bbeaaa326f))
+
+
+### Chores
+
+* **deps:** bump & dedupe npm dependencies ([4ee3dd9](https://github.com/smarlhens/riri-node-tools/commit/4ee3dd9435a91292ff1bc7090ab2ec46f868ad11))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * riri-npd bumped from 0.2.0 to 0.2.1
+
 ## [1.2.2](https://github.com/smarlhens/riri-node-tools/compare/@smarlhens/npm-pin-dependencies-v1.2.1...@smarlhens/npm-pin-dependencies-v1.2.2) (2026-11-08)
 
 
