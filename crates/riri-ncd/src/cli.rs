@@ -548,6 +548,7 @@ mod tests {
             "ncd-npm-v3-deprecated-transitive",
             "ncd-yarn-berry-deprecated-transitive",
             "ncd-pnpm-v9-deprecated-transitive",
+            "ncd-pnpm-v13-deprecated-transitive",
         ];
         let source = stub(&[
             (
@@ -605,6 +606,7 @@ mod tests {
         for dir in [
             "ncd-yarn-berry-deprecated-transitive",
             "ncd-pnpm-v9-deprecated-transitive",
+            "ncd-pnpm-v13-deprecated-transitive",
         ] {
             let code = run_with_source(&args(), &fixture(dir), &source).unwrap();
             assert_eq!(code, EXIT_DEPRECATED_FOUND, "{dir}");

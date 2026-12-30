@@ -1,0 +1,24 @@
+{
+	"lockfileVersion": "13.0",
+	"projects": {
+		".": {
+			"dependencies": {
+				"bar": {
+					"specifier": "^2.0.0",
+					"version": "2.0.0",
+				},
+			},
+		},
+	},
+	"packages": {
+		"bar@2.0.0": {
+			"integrity": "sha512-placeholder",
+			"dependencies": {
+				"foo": "1.0.0",
+			},
+		},
+		"foo@1.0.0": {
+			"integrity": "sha512-placeholder",
+		},
+	},
+}

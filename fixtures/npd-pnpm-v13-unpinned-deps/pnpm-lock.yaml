@@ -1,0 +1,43 @@
+{
+	"lockfileVersion": "13.0",
+	"projects": {
+		".": {
+			"dependencies": {
+				"bar": {
+					"specifier": "~18.2.0",
+					"version": "18.2.0",
+				},
+				"foo": {
+					"specifier": "^4.17.21",
+					"version": "4.17.21",
+				},
+			},
+			"devDependencies": {
+				"baz": {
+					"specifier": "^1.0.0",
+					"version": "1.6.0",
+					"with": {
+						"qux": "20.0.0",
+					},
+				},
+			},
+		},
+	},
+	"packages": {
+		"bar@18.2.0": {
+			"integrity": "sha512-placeholder",
+		},
+		"baz@1.6.0": {
+			"integrity": "sha512-placeholder",
+			"peerDependencies": {
+				"qux": {
+					"specifier": "*",
+					"version": "20.0.0",
+				},
+			},
+		},
+		"foo@4.17.21": {
+			"integrity": "sha512-placeholder",
+		},
+	},
+}
