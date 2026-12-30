@@ -92,7 +92,16 @@ pub fn analyze(
     if let Some(e) = errors.into_iter().next() {
         return Err(e);
     }
+    Ok(analyze_packuments(graph, project_name, &packuments))
+}
 
+/// [`analyze`] with the packuments already fetched. A package without one is
+/// treated as not deprecated.
+pub(crate) fn analyze_packuments(
+    graph: &LockGraph,
+    project_name: &str,
+    packuments: &HashMap<String, Packument>,
+) -> Report {
     // 2. Mark deprecated nodes.
     let deprecated: Vec<bool> = (0..graph.nodes.len())
         .map(|i| {
@@ -167,7 +176,7 @@ pub fn analyze(
 
     for &d in &dep_indices {
         let (finding, labels) =
-            analyze_node(graph, &parents, &packuments, &root_nodes, project_name, d);
+            analyze_node(graph, &parents, packuments, &root_nodes, project_name, d);
         for (target, label) in labels {
             node_fix.entry(target).or_default().push(label);
         }
@@ -180,7 +189,7 @@ pub fn analyze(
     } else {
         Some(build_tree(
             graph,
-            &packuments,
+            packuments,
             &deprecated,
             &reaches,
             &node_fix,
@@ -188,10 +197,10 @@ pub fn analyze(
         ))
     };
 
-    Ok(Report {
+    Report {
         tree,
         deprecated: findings,
-    })
+    }
 }
 
 /// Classify one deprecated node `d`: build its finding and the fix labels to
