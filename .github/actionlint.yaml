@@ -4,6 +4,12 @@ self-hosted-runner:
   labels:
     - ubuntu-26.04
 paths:
+  .github/workflows/*.yml:
+    # `$/` is GitHub's self-repository reference; actionlint does not parse it yet.
+    # Drop this once https://github.com/rhysd/actionlint/issues/711 ships in a release.
+    ignore:
+      - 'specifying action "\$/.+" in invalid format because ref is missing'
+      - 'reusable workflow call "\$/.+" at "uses" is not following the format'
   .github/workflows/pr-bench.yml:
     # bench-compare is a JS action whose dist/ is built at runtime
     # (npm ci && npm run bundle) in the workflow before invocation,

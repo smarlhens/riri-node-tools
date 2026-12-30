@@ -37,7 +37,7 @@ concurrency:
 
 jobs:
   napi:
-    uses: ./.github/workflows/napi.yml
+    uses: $/.github/workflows/napi.yml
     with:
       crate-dir: crates/riri-napi-nce
       app-name: npm-check-engines

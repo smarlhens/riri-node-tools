@@ -65,7 +65,7 @@ jobs:
   bench-pr:
     needs: changes
     if: needs.changes.outputs.crates != ''
-    uses: ./.github/workflows/bench-run.yml
+    uses: $/.github/workflows/bench-run.yml
     with:
       ref: ${{ github.event.pull_request.head.sha }}
       baseline-name: pr
@@ -78,7 +78,7 @@ jobs:
   bench-base:
     needs: [check-cache, changes]
     if: needs.check-cache.outputs.has-cache != 'true' && needs.changes.outputs.crates != ''
-    uses: ./.github/workflows/bench-run.yml
+    uses: $/.github/workflows/bench-run.yml
     with:
       ref: ${{ github.event.pull_request.base.sha }}
       baseline-name: base
@@ -172,7 +172,7 @@ jobs:
         working-directory: .github/actions/bench-compare
 
       - name: Run bench-compare
-        uses: ./.github/actions/bench-compare
+        uses: ./.github/actions/bench-compare # zizmor: ignore[self-repository] dist/ is bundled into the workspace above
         with:
           criterion-dir: target/criterion
           pr-baseline: pr

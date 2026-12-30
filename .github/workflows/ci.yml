@@ -58,7 +58,7 @@ jobs:
         with:
           node-version: "24"
       - name: Run prek hooks
-        uses: ./.github/actions/setup-prek
+        uses: $/.github/actions/setup-prek
 
   rust:
     runs-on: ubuntu-26.04
@@ -103,12 +103,12 @@ jobs:
           token: ${{ secrets.PAT }}
 
   msrv:
-    uses: ./.github/workflows/msrv.yml
+    uses: $/.github/workflows/msrv.yml
 
   bench-baseline:
     needs: changes
     if: needs.changes.outputs.bench == 'true'
-    uses: ./.github/workflows/bench-run.yml
+    uses: $/.github/workflows/bench-run.yml
     with:
       ref: ${{ github.sha }}
       baseline-name: base

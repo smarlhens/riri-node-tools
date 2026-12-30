@@ -277,4 +277,4 @@ jobs:
       - name: Publish
         env:
           NPM_TAG: ${{ steps.tag.outputs.tag }}
-        run: npm publish --access public --provenance --tag "$NPM_TAG"
+        run: npm publish --access public --provenance --tag "$NPM_TAG" # zizmor: ignore[use-trusted-publishing] already OIDC, id-token is granted by the publish-* callers
