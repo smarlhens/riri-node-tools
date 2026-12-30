@@ -10,7 +10,6 @@ publish = false
 
 [dependencies]
 anyhow = { workspace = true }
-chrono = { workspace = true }
 clap = { workspace = true }
 riri-node-lifecycle = { path = "../riri-node-lifecycle", version = "0.1.7", features = ["refresh"] }
 serde_json = { workspace = true }

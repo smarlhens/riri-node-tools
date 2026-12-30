@@ -7,7 +7,7 @@
 use crate::compute::{CheckEnginesInput, CheckEnginesOutput, EngineRangeToSet, check_engines};
 use crate::npm_bump::{NpmBumpResult, derive_npm_floor, maybe_bump_npm};
 use crate::policy::{EolWarning, PolicyContext, PolicyResult, RewriteError, rewrite_node_range};
-use chrono::{DateTime, NaiveDate, Utc};
+use jiff::{Timestamp, civil::Date};
 use riri_common::EngineConstraintKey;
 use riri_node_lifecycle::{LifecycleData, Policy};
 use riri_semver_range::{ParsedRange, VersionPrecision};
@@ -17,7 +17,7 @@ use tracing::debug;
 pub struct LifecycleConfig<'a> {
     pub data: &'a LifecycleData,
     pub policy: Policy,
-    pub today: NaiveDate,
+    pub today: Date,
     pub allow_eol: bool,
     pub bump_npm: bool,
     pub npm_precision: VersionPrecision,
@@ -26,7 +26,7 @@ pub struct LifecycleConfig<'a> {
 #[derive(Debug, Clone, Default)]
 pub struct LifecycleOutput {
     pub policy: Option<Policy>,
-    pub data_fetched_at: Option<DateTime<Utc>>,
+    pub data_fetched_at: Option<Timestamp>,
     pub warnings: Vec<EolWarning>,
     pub dropped_disjuncts: Vec<String>,
     pub bumped_disjuncts: Vec<(String, String)>,
@@ -257,7 +257,7 @@ mod tests {
             }
         }"#;
         let mut data = LifecycleData::parse(json).expect("parse");
-        data.resolve_statuses(NaiveDate::from_ymd_opt(2026, 4, 29).expect("date"));
+        data.resolve_statuses(Date::new(2026, 4, 29).expect("date"));
         data
     }
 
@@ -276,7 +276,7 @@ mod tests {
         LifecycleConfig {
             data,
             policy,
-            today: NaiveDate::from_ymd_opt(2026, 4, 29).expect("date"),
+            today: Date::new(2026, 4, 29).expect("date"),
             allow_eol: false,
             bump_npm,
             npm_precision: VersionPrecision::Major,
@@ -394,7 +394,7 @@ mod tests {
         let cfg = LifecycleConfig {
             data: &data,
             policy: Policy::Any,
-            today: NaiveDate::from_ymd_opt(2026, 4, 29).expect("date"),
+            today: Date::new(2026, 4, 29).expect("date"),
             allow_eol: true,
             bump_npm: true,
             npm_precision: VersionPrecision::Major,
@@ -435,7 +435,7 @@ mod tests {
         let cfg = LifecycleConfig {
             data: &data,
             policy: Policy::Any,
-            today: NaiveDate::from_ymd_opt(2026, 4, 29).expect("date"),
+            today: Date::new(2026, 4, 29).expect("date"),
             allow_eol: true,
             bump_npm: true,
             npm_precision: VersionPrecision::Major,

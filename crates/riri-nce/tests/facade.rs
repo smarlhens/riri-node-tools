@@ -1,7 +1,7 @@
 #![allow(clippy::tests_outside_test_module)]
 
 use riri_nce::{
-    CheckEnginesInput, EngineConstraintKey, LifecycleConfig, LifecycleData, NaiveDate, PackageJson,
+    CheckEnginesInput, Date, EngineConstraintKey, LifecycleConfig, LifecycleData, PackageJson,
     PackageManager, Policy, VersionPrecision, check_engines, check_engines_with_lifecycle,
     parse_lockfile,
 };
@@ -50,7 +50,7 @@ fn the_lifecycle_rewrite_needs_no_crate_beyond_riri_nce() {
     let config = LifecycleConfig {
         data: LifecycleData::bundled(),
         policy: Policy::Supported,
-        today: NaiveDate::from_ymd_opt(2026, 8, 18).expect("valid date"),
+        today: Date::new(2026, 8, 18).expect("valid date"),
         allow_eol: true,
         bump_npm: false,
         npm_precision: VersionPrecision::Full,

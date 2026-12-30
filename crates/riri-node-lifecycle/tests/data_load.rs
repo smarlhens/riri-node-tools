@@ -1,6 +1,6 @@
 #![allow(clippy::tests_outside_test_module)]
 
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use riri_node_lifecycle::LifecycleData;
 use tempfile::TempDir;
 
@@ -68,7 +68,7 @@ fn cache_override_replaces_bundled_per_major() {
         }"#,
     )
     .expect("write cache");
-    let today = NaiveDate::from_ymd_opt(2027, 1, 1).expect("date");
+    let today = Date::new(2027, 1, 1).expect("date");
     let merged = LifecycleData::load_with_cache_override(dir.path(), today).expect("merge");
     assert!(merged.majors.contains_key(&22));
     assert_eq!(
@@ -80,7 +80,7 @@ fn cache_override_replaces_bundled_per_major() {
 #[test]
 fn cache_override_falls_back_to_bundled_on_missing_file() {
     let dir = TempDir::new().expect("tempdir");
-    let today = NaiveDate::from_ymd_opt(2026, 4, 30).expect("date");
+    let today = Date::new(2026, 4, 30).expect("date");
     let merged = LifecycleData::load_with_cache_override(dir.path(), today).expect("merge");
     assert!(merged.majors.contains_key(&20));
     assert!(merged.majors.contains_key(&22));
@@ -91,7 +91,7 @@ fn cache_override_falls_back_on_malformed_cache() {
     let dir = TempDir::new().expect("tempdir");
     let cache_path = dir.path().join("node-versions.json");
     std::fs::write(&cache_path, "not json").expect("write cache");
-    let today = NaiveDate::from_ymd_opt(2026, 4, 30).expect("date");
+    let today = Date::new(2026, 4, 30).expect("date");
     let merged = LifecycleData::load_with_cache_override(dir.path(), today).expect("merge");
     assert!(merged.majors.contains_key(&20));
 }

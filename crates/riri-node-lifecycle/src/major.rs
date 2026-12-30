@@ -1,6 +1,6 @@
 //! Per-major lifecycle data.
 
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use semver::Version;
 use serde::{Deserialize, Serialize};
 
@@ -23,7 +23,7 @@ pub enum Status {
 pub struct ReleaseEntry {
     pub version: Version,
     pub npm: Version,
-    pub date: NaiveDate,
+    pub date: Date,
 }
 
 /// Aggregated lifecycle + release metadata for a single Node.js major.
@@ -32,10 +32,10 @@ pub struct MajorInfo {
     pub major: u32,
     pub status: Status,
     pub lts_codename: Option<String>,
-    pub start: NaiveDate,
-    pub lts_start: Option<NaiveDate>,
-    pub maintenance_start: Option<NaiveDate>,
-    pub end: NaiveDate,
+    pub start: Date,
+    pub lts_start: Option<Date>,
+    pub maintenance_start: Option<Date>,
+    pub end: Date,
     pub lowest: Version,
     pub highest: Version,
     pub npm_at_lowest: Version,
@@ -47,7 +47,7 @@ pub struct MajorInfo {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::NaiveDate;
+    use jiff::civil::Date;
     use semver::Version;
 
     fn sample_json() -> &'static str {
@@ -76,18 +76,12 @@ mod tests {
         assert_eq!(parsed.major, 20);
         assert_eq!(parsed.status, Status::Maintenance);
         assert_eq!(parsed.lts_codename.as_deref(), Some("Iron"));
-        assert_eq!(
-            parsed.start,
-            NaiveDate::from_ymd_opt(2023, 4, 18).expect("start date")
-        );
+        assert_eq!(parsed.start, Date::new(2023, 4, 18).expect("start date"));
         assert_eq!(
             parsed.maintenance_start,
-            Some(NaiveDate::from_ymd_opt(2024, 10, 22).expect("maintenance date"))
+            Some(Date::new(2024, 10, 22).expect("maintenance date"))
         );
-        assert_eq!(
-            parsed.end,
-            NaiveDate::from_ymd_opt(2026, 4, 30).expect("end date")
-        );
+        assert_eq!(parsed.end, Date::new(2026, 4, 30).expect("end date"));
         assert_eq!(parsed.lowest, Version::parse("20.0.0").expect("lowest"));
         assert_eq!(
             parsed.npm_at_lowest,
@@ -131,7 +125,7 @@ mod tests {
         );
         assert_eq!(
             parsed.releases[0].date,
-            NaiveDate::from_ymd_opt(2023, 4, 18).expect("date")
+            Date::new(2023, 4, 18).expect("date")
         );
         let re_serialized = serde_json::to_value(&parsed).expect("serialize");
         let original: serde_json::Value = serde_json::from_str(json).expect("parse original");

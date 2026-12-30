@@ -1,12 +1,12 @@
 //! Types describing the upstream JSON feeds.
 
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use serde::Deserialize;
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct NodeReleaseEntry {
     pub version: String,
-    pub date: NaiveDate,
+    pub date: Date,
     pub npm: Option<String>,
     #[serde(default, deserialize_with = "deserialize_lts")]
     pub lts: Option<String>,
@@ -14,10 +14,10 @@ pub struct NodeReleaseEntry {
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct ScheduleEntry {
-    pub start: NaiveDate,
-    pub lts: Option<NaiveDate>,
-    pub maintenance: Option<NaiveDate>,
-    pub end: NaiveDate,
+    pub start: Date,
+    pub lts: Option<Date>,
+    pub maintenance: Option<Date>,
+    pub end: Date,
     pub codename: Option<String>,
 }
 
@@ -68,9 +68,6 @@ mod tests {
         let json = r#"{"start":"2023-04-18","lts":"2023-10-24","maintenance":"2024-10-22","end":"2026-04-30","codename":"Iron"}"#;
         let entry: ScheduleEntry = serde_json::from_str(json).expect("parse");
         assert_eq!(entry.codename.as_deref(), Some("Iron"));
-        assert_eq!(
-            entry.end,
-            NaiveDate::from_ymd_opt(2026, 4, 30).expect("end date")
-        );
+        assert_eq!(entry.end, Date::new(2026, 4, 30).expect("end date"));
     }
 }

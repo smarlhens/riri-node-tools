@@ -2,10 +2,10 @@
 //! `riri-napi-nce` JS shim.
 
 use anyhow::{Context, Result};
-use chrono::{NaiveDate, Utc};
 use clap::Parser;
 use comfy_table::{Table, presets};
 use console::style;
+use jiff::{Timestamp, civil::Date, tz::TimeZone};
 use riri_common::{
     EngineConstraintKey, LockfileEngines, PackageJsonFile, PackageManager, detect_lockfile,
     to_pretty_json_preserving_indent,
@@ -462,13 +462,14 @@ fn max_data_age_days() -> i64 {
         .unwrap_or(DEFAULT_MAX_DATA_AGE_DAYS)
 }
 
-fn data_age_days(fetched_at: chrono::DateTime<Utc>, today: NaiveDate) -> i64 {
+fn data_age_days(fetched_at: Timestamp, today: Date) -> i64 {
     today
-        .signed_duration_since(fetched_at.date_naive())
-        .num_days()
+        .duration_since(fetched_at.to_zoned_datetime(TimeZone::UTC).date())
+        .as_hours()
+        / 24
 }
 
-fn check_data_freshness(args: &Args, data: &LifecycleData, today: NaiveDate) -> Option<i32> {
+fn check_data_freshness(args: &Args, data: &LifecycleData, today: Date) -> Option<i32> {
     let age = data_age_days(data.fetched_at, today);
     let max = max_data_age_days();
     let warn_threshold = max / 2;
@@ -490,7 +491,7 @@ fn check_data_freshness(args: &Args, data: &LifecycleData, today: NaiveDate) -> 
     None
 }
 
-fn load_lifecycle_data(args: &Args, today: NaiveDate) -> Result<LifecycleData> {
+fn load_lifecycle_data(args: &Args, today: Date) -> Result<LifecycleData> {
     if let Some(path) = &args.node_data {
         let raw = std::fs::read_to_string(path)
             .with_context(|| format!("failed to read {}", path.display()))?;
@@ -571,12 +572,12 @@ fn refresh_user_cache(_args: &Args) -> Result<()> {
     ))
 }
 
-fn resolve_today(args: &Args) -> Result<NaiveDate> {
+fn resolve_today(args: &Args) -> Result<Date> {
     if let Some(s) = &args.today {
-        NaiveDate::parse_from_str(s, "%Y-%m-%d")
+        Date::strptime("%Y-%m-%d", s)
             .with_context(|| format!("--today must be YYYY-MM-DD, got {s}"))
     } else {
-        Ok(Utc::now().date_naive())
+        Ok(Timestamp::now().to_zoned_datetime(TimeZone::UTC).date())
     }
 }
 

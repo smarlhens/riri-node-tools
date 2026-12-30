@@ -3,7 +3,7 @@
 use crate::major::MajorInfo;
 use crate::schema::{SCHEMA_VERSION, SchemaError};
 use crate::{Policy, Status};
-use chrono::{DateTime, NaiveDate, Utc};
+use jiff::{Timestamp, civil::Date};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use thiserror::Error;
@@ -19,7 +19,7 @@ pub enum LookupError {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LifecycleData {
     pub schema_version: u32,
-    pub fetched_at: DateTime<Utc>,
+    pub fetched_at: Timestamp,
     pub majors: BTreeMap<u32, MajorInfo>,
 }
 
@@ -47,7 +47,7 @@ impl LifecycleData {
     /// Order of checks: `today < start` → Pending; `today >= end` → `EndOfLife`;
     /// `today >= maintenance_start` → Maintenance; `today >= lts_start` → Active;
     /// otherwise → Current.
-    pub fn resolve_statuses(&mut self, today: NaiveDate) {
+    pub fn resolve_statuses(&mut self, today: Date) {
         for major in self.majors.values_mut() {
             major.status = derive_status(major, today);
         }
@@ -99,7 +99,7 @@ impl LifecycleData {
     /// snapshot.
     pub fn load_with_cache_override(
         cache_dir: &std::path::Path,
-        today: NaiveDate,
+        today: Date,
     ) -> Result<Self, LookupError> {
         let mut merged = Self::bundled().clone();
         if let Some(cache) = crate::cache::try_load(cache_dir) {
@@ -131,7 +131,7 @@ impl LifecycleData {
     }
 }
 
-fn derive_status(m: &MajorInfo, today: NaiveDate) -> Status {
+fn derive_status(m: &MajorInfo, today: Date) -> Status {
     if today < m.start {
         Status::Pending
     } else if today >= m.end {
@@ -244,35 +244,35 @@ mod tests {
     #[test]
     fn resolve_statuses_treats_pre_start_as_pending() {
         let mut data = LifecycleData::parse(three_majors_json()).expect("parse");
-        data.resolve_statuses(NaiveDate::from_ymd_opt(2026, 4, 29).expect("date"));
+        data.resolve_statuses(Date::new(2026, 4, 29).expect("date"));
         assert_eq!(data.majors[&26].status, Status::Pending);
     }
 
     #[test]
     fn resolve_statuses_treats_post_end_as_eol() {
         let mut data = LifecycleData::parse(three_majors_json()).expect("parse");
-        data.resolve_statuses(NaiveDate::from_ymd_opt(2027, 1, 1).expect("date"));
+        data.resolve_statuses(Date::new(2027, 1, 1).expect("date"));
         assert_eq!(data.majors[&20].status, Status::EndOfLife);
     }
 
     #[test]
     fn resolve_statuses_promotes_to_maintenance() {
         let mut data = LifecycleData::parse(three_majors_json()).expect("parse");
-        data.resolve_statuses(NaiveDate::from_ymd_opt(2024, 11, 1).expect("date"));
+        data.resolve_statuses(Date::new(2024, 11, 1).expect("date"));
         assert_eq!(data.majors[&20].status, Status::Maintenance);
     }
 
     #[test]
     fn resolve_statuses_keeps_active_before_maintenance_start() {
         let mut data = LifecycleData::parse(three_majors_json()).expect("parse");
-        data.resolve_statuses(NaiveDate::from_ymd_opt(2024, 5, 1).expect("date"));
+        data.resolve_statuses(Date::new(2024, 5, 1).expect("date"));
         assert_eq!(data.majors[&20].status, Status::Active);
     }
 
     #[test]
     fn allowed_majors_under_lts_keeps_active_and_maintenance() {
         let mut data = LifecycleData::parse(three_majors_json()).expect("parse");
-        data.resolve_statuses(NaiveDate::from_ymd_opt(2024, 11, 1).expect("date"));
+        data.resolve_statuses(Date::new(2024, 11, 1).expect("date"));
         let majors = data.allowed_majors(Policy::Lts);
         assert_eq!(majors, vec![20]);
     }
@@ -280,7 +280,7 @@ mod tests {
     #[test]
     fn allowed_majors_under_supported_excludes_eol() {
         let mut data = LifecycleData::parse(three_majors_json()).expect("parse");
-        data.resolve_statuses(NaiveDate::from_ymd_opt(2027, 1, 1).expect("date"));
+        data.resolve_statuses(Date::new(2027, 1, 1).expect("date"));
         let majors = data.allowed_majors(Policy::Supported);
         assert!(!majors.contains(&20));
         assert!(majors.contains(&26));
