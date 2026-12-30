@@ -113,7 +113,7 @@ impl PnpmImporter {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(untagged)]
 pub enum ImporterDep {
-    /// v5: value is just the resolved version string.
+    /// v5: just the resolved version string, when the specifier is missing too.
     Version(String),
     /// v6+: object form. `version` may carry peer suffix like `1.2.3(peer@18.0.0)`.
     Object {
@@ -187,24 +187,24 @@ impl PnpmLockfile {
         // Second pass: deserialize the full lockfile into the correct typed struct.
         match major {
             5 => {
-                let lock: PnpmLockPackages = serde_saphyr::from_str(yaml_content)?;
+                let mut lock: PnpmLockPackages = serde_saphyr::from_str(yaml_content)?;
                 Ok(Self::V5 {
+                    importers: lock.take_importers(),
                     packages: lock.packages,
-                    importers: lock.importers,
                 })
             }
             6 => {
-                let lock: PnpmLockPackages = serde_saphyr::from_str(yaml_content)?;
+                let mut lock: PnpmLockPackages = serde_saphyr::from_str(yaml_content)?;
                 Ok(Self::V6 {
+                    importers: lock.take_importers(),
                     packages: lock.packages,
-                    importers: lock.importers,
                 })
             }
             9 => {
-                let lock: PnpmLockPackages = serde_saphyr::from_str(yaml_content)?;
+                let mut lock: PnpmLockPackages = serde_saphyr::from_str(yaml_content)?;
                 Ok(Self::V9 {
+                    importers: lock.take_importers(),
                     packages: lock.packages,
-                    importers: lock.importers,
                     #[cfg(any(feature = "catalog", feature = "graph"))]
                     catalogs: lock.catalogs,
                     #[cfg(feature = "graph")]
@@ -271,7 +271,6 @@ impl LockfileVersions for PnpmLockfile {
         self.importers().get(dir)?.version_of(name)
     }
 
-    /// Lockfiles older than v9 leave the importers out without a workspace.
     fn has_project(&self, dir: &str) -> bool {
         self.importers().is_empty() || self.importers().contains_key(dir)
     }
@@ -718,13 +717,77 @@ struct PnpmLockPackages {
     #[serde(default)]
     packages: HashMap<String, PnpmPackageEntry>,
     #[serde(default)]
-    importers: HashMap<String, PnpmImporter>,
+    importers: HashMap<String, RawImporter>,
+    // Without a workspace, v5 and v6 have the root importer's fields up here.
+    #[serde(default)]
+    specifiers: HashMap<String, String>,
+    #[serde(default)]
+    dependencies: HashMap<String, ImporterDep>,
+    #[serde(default, rename = "devDependencies")]
+    dev_dependencies: HashMap<String, ImporterDep>,
+    #[serde(default, rename = "optionalDependencies")]
+    optional_dependencies: HashMap<String, ImporterDep>,
     #[cfg(any(feature = "catalog", feature = "graph"))]
     #[serde(default)]
     catalogs: Catalogs,
     #[cfg(feature = "graph")]
     #[serde(default)]
     snapshots: HashMap<String, PnpmSnapshotEntry>,
+}
+
+/// An importer as written: v5 lists the specifiers apart from the versions.
+#[derive(Deserialize)]
+struct RawImporter {
+    #[serde(default)]
+    specifiers: HashMap<String, String>,
+    #[serde(flatten)]
+    importer: PnpmImporter,
+}
+
+impl PnpmLockPackages {
+    fn take_importers(&mut self) -> HashMap<String, PnpmImporter> {
+        if self.importers.is_empty() {
+            let root = RawImporter {
+                specifiers: std::mem::take(&mut self.specifiers),
+                importer: PnpmImporter {
+                    dependencies: std::mem::take(&mut self.dependencies),
+                    dev_dependencies: std::mem::take(&mut self.dev_dependencies),
+                    optional_dependencies: std::mem::take(&mut self.optional_dependencies),
+                },
+            };
+            return HashMap::from([(".".to_string(), root.resolve())]);
+        }
+        self.importers
+            .drain()
+            .map(|(id, importer)| (id, importer.resolve()))
+            .collect()
+    }
+}
+
+impl RawImporter {
+    /// The importer with the specifiers of v5 next to their versions, as in v6.
+    fn resolve(self) -> PnpmImporter {
+        let Self {
+            mut specifiers,
+            mut importer,
+        } = self;
+        for (name, dep) in importer
+            .dependencies
+            .iter_mut()
+            .chain(&mut importer.dev_dependencies)
+            .chain(&mut importer.optional_dependencies)
+        {
+            if let ImporterDep::Version(version) = dep
+                && let Some(specifier) = specifiers.remove(name)
+            {
+                *dep = ImporterDep::Object {
+                    specifier: Some(specifier),
+                    version: std::mem::take(version),
+                };
+            }
+        }
+        importer
+    }
 }
 
 #[cfg(test)]
@@ -886,6 +949,68 @@ snapshots:
         .expect("parse");
         let graph = lock.dep_graph(&empty_pkg()).expect("graph");
         assert_eq!(graph.roots[0].range, expected);
+    }
+
+    #[rstest::rstest]
+    #[case::v5(
+        "
+lockfileVersion: 5.4
+specifiers:
+  foo: ^1.0.0
+  my-bar: npm:bar@^2.0.0
+dependencies:
+  foo: 1.2.3
+devDependencies:
+  my-bar: /bar/2.1.0
+packages:
+  /foo/1.2.3: {}
+  /bar/2.1.0: {}
+"
+    )]
+    #[case::v5_workspace(
+        "
+lockfileVersion: 5.4
+importers:
+  .:
+    specifiers:
+      foo: ^1.0.0
+      my-bar: npm:bar@^2.0.0
+    dependencies:
+      foo: 1.2.3
+    devDependencies:
+      my-bar: /bar/2.1.0
+packages:
+  /foo/1.2.3: {}
+  /bar/2.1.0: {}
+"
+    )]
+    #[case::v6(
+        "
+lockfileVersion: '6.0'
+dependencies:
+  foo:
+    specifier: ^1.0.0
+    version: 1.2.3
+devDependencies:
+  my-bar:
+    specifier: npm:bar@^2.0.0
+    version: /bar@2.1.0
+packages:
+  /foo@1.2.3: {}
+  /bar@2.1.0: {}
+"
+    )]
+    fn root_dependencies_of_older_formats(#[case] content: &str) {
+        let lock = PnpmLockfile::parse(content).unwrap();
+        assert_eq!(lock.project_version(".", "foo", "^1.0.0"), Some("1.2.3"));
+        assert!(!lock.has_project("packages/a"));
+        let graph = lock.project_graph(&empty_pkg(), ".").unwrap();
+        let roots: Vec<_> = graph
+            .roots
+            .iter()
+            .map(|root| (graph.nodes[root.node].name.as_str(), root.range.as_str()))
+            .collect();
+        assert_eq!(roots, [("foo", "^1.0.0"), ("bar", "npm:bar@^2.0.0")]);
     }
 
     #[test]
