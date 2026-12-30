@@ -6,6 +6,9 @@ use std::sync::Mutex;
 
 #[cfg(feature = "http")]
 const ACCEPT_ABBREVIATED: &str = "application/vnd.npm.install-v1+json";
+/// `next` takes 26 MB, past the 10 MB ureq stops at by default.
+#[cfg(feature = "http")]
+const MAX_BODY_BYTES: u64 = 256 * 1024 * 1024;
 const CONCURRENCY: usize = 16;
 
 /// `https://host/path/{name}` with the scoped-name slash percent-encoded.
@@ -94,6 +97,8 @@ impl DeprecationSource for RegistryClient {
             Ok(mut res) => {
                 let body = res
                     .body_mut()
+                    .with_config()
+                    .limit(MAX_BODY_BYTES)
                     .read_to_string()
                     .map_err(|e| SourceError::Request {
                         name: name.to_string(),
@@ -229,6 +234,33 @@ mod tests {
         let packument = client.packument("foo").unwrap().unwrap();
         assert_eq!(packument.latest(), Some("1.0.0"));
         assert!(client.packument("missing").unwrap().is_none());
+    }
+
+    #[cfg(feature = "http")]
+    #[test]
+    fn reads_a_packument_over_ureq_default_limit() {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let registry = format!("http://{}", listener.local_addr().unwrap());
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let _ = stream.read(&mut [0; 4096]).unwrap();
+            let body = format!(
+                r#"{{"versions": {{"1.0.0": {{}}}}, "padding": "{}"}}"#,
+                "x".repeat(11 * 1024 * 1024)
+            );
+            // The client hangs up early when it refuses the size.
+            let _ = write!(
+                stream,
+                "HTTP/1.1 200 OK\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                body.len()
+            );
+        });
+        let client =
+            RegistryClient::new(riri_common::NpmrcRegistryConfig::default(), Some(registry));
+        let packument = client.packument("foo").unwrap().unwrap();
+        assert!(packument.versions.contains_key("1.0.0"));
+        server.join().unwrap();
     }
 
     #[test]
