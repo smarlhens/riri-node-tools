@@ -1,0 +1,8 @@
+{
+  "path": ["."],
+  "format": ["rust", "typescript", "javascript"],
+  "ignore": ["**/fixtures/**", "**/tests/**", "**/benches/**"],
+  "minTokens": 75,
+  "threshold": 3,
+  "reporters": ["console"]
+}
