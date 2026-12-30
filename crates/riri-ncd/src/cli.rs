@@ -11,13 +11,13 @@ use riri_common::{
 use riri_lockfile::{ParsedLockfile, parse_lockfile};
 use riri_task_runner::{RendererMode, TaskRunner};
 use riri_workspace::{WorkspaceMember, WorkspaceProject};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::path::Path;
 
-use crate::analyze::{Report, analyze};
+use crate::DeprecationSource;
+use crate::analyze::{Report, analyze, analyze_packuments};
 use crate::registry::RegistryClient;
 use crate::render::render_tree;
-use crate::{DeprecationSource, Packument, SourceError};
 
 const EXIT_OK: i32 = 0;
 const EXIT_DEPRECATED_FOUND: i32 = 1;
@@ -208,16 +208,6 @@ fn install_debug_subscriber() {
         .try_init();
 }
 
-/// In-memory [`DeprecationSource`] backed by packuments prefetched once for the
-/// whole workspace, so per-member analysis performs no further network calls.
-struct MapSource(HashMap<String, Packument>);
-
-impl DeprecationSource for MapSource {
-    fn packument(&self, name: &str) -> Result<Option<Packument>, SourceError> {
-        Ok(self.0.get(name).cloned())
-    }
-}
-
 /// Parse the detected lockfile once into a graph-capable handle reused across
 /// every workspace member.
 fn parse_lockfile_graph(manager: PackageManager, lockfile_path: &Path) -> Result<ParsedLockfile> {
@@ -325,11 +315,10 @@ fn analyze_workspace(
         return Err(anyhow::anyhow!(e));
     }
     task.complete("Checked packages against registry");
-    let mem_source = MapSource(packuments);
 
     let mut out = Vec::with_capacity(member_graphs.len());
     for (member, graph) in member_graphs {
-        let report = analyze(&graph, &member.name, &mem_source).map_err(|e| anyhow::anyhow!(e))?;
+        let report = analyze_packuments(&graph, &member.name, &packuments);
         out.push((member, report));
     }
     Ok(out)
