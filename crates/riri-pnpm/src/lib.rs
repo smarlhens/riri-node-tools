@@ -504,7 +504,7 @@ impl PnpmLockfile {
                     if raw.starts_with("link:") || raw.starts_with("file:") {
                         continue;
                     }
-                    let range = dep.specifier().unwrap_or("*").to_string();
+                    let range = self.declared_range(name, dep).to_string();
                     if let Some(node) = self.resolve_dep(name, raw, &key_to_idx) {
                         graph.roots.push(LockGraphRoot { kind, range, node });
                     }
@@ -513,6 +513,18 @@ impl PnpmLockfile {
         }
 
         graph
+    }
+
+    /// The range an importer declares for `name`, read from the catalog when
+    /// the specifier is `catalog:`.
+    fn declared_range<'a>(&'a self, name: &str, dep: &'a ImporterDep) -> &'a str {
+        let specifier = dep.specifier().unwrap_or("*");
+        let Self::V9 { catalogs, .. } = self else {
+            return specifier;
+        };
+        catalog_entry(catalogs, specifier, name)
+            .and_then(ImporterDep::specifier)
+            .unwrap_or(specifier)
     }
 }
 
@@ -848,6 +860,32 @@ importers:
         assert_eq!(graph.roots.len(), 1);
         assert_eq!(graph.nodes[graph.roots[0].node].name, "bar");
         assert_eq!(graph.nodes[0].deps.len(), 1);
+    }
+
+    #[rstest::rstest]
+    #[case::default("catalog:", "^1.0.0")]
+    #[case::named("catalog:next", "^2.0.0-0")]
+    #[case::missing("catalog:nope", "catalog:nope")]
+    fn root_range_comes_from_the_catalog(#[case] specifier: &str, #[case] expected: &str) {
+        let lock = PnpmLockfile::parse(&format!(
+            "
+lockfileVersion: '9.0'
+catalogs:
+  default:
+    foo: {{specifier: ^1.0.0, version: 1.0.0}}
+  next:
+    foo: {{specifier: ^2.0.0-0, version: 1.0.0}}
+importers:
+  .:
+    dependencies:
+      foo: {{specifier: '{specifier}', version: 1.0.0}}
+snapshots:
+  foo@1.0.0: {{}}
+"
+        ))
+        .expect("parse");
+        let graph = lock.dep_graph(&empty_pkg()).expect("graph");
+        assert_eq!(graph.roots[0].range, expected);
     }
 
     #[test]
