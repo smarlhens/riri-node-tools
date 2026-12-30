@@ -371,46 +371,103 @@ fn cli_help_lists_core_flags() {
     );
 }
 
-#[test]
-fn cli_pnpm_workspace_update_pins_the_root() {
+fn workspace(files: &[(&str, &str)]) -> tempfile::TempDir {
     let tmp = tempfile::TempDir::new().unwrap();
-    let write = |name: &str, content: &str| {
+    for (name, content) in files {
         let path = tmp.path().join(name);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, content).unwrap();
-    };
-    write(
-        "package.json",
-        r#"{"name": "root", "devDependencies": {"foo": "^1.0.0"}}"#,
-    );
-    write(
-        "packages/a/package.json",
-        r#"{"name": "a", "dependencies": {"foo": "^1.0.0"}}"#,
-    );
-    write("pnpm-workspace.yaml", "packages: ['packages/*']\n");
-    write(
-        "pnpm-lock.yaml",
-        "lockfileVersion: '9.0'
+    }
+    tmp
+}
+
+/// The root and `a` are locked to different versions of `foo`; `new` came after
+/// the last install.
+fn pnpm_workspace() -> tempfile::TempDir {
+    workspace(&[
+        (
+            "package.json",
+            r#"{"name": "root", "devDependencies": {"foo": "^1.0.0"}}"#,
+        ),
+        (
+            "packages/a/package.json",
+            r#"{"name": "a", "dependencies": {"foo": "^2.0.0"}}"#,
+        ),
+        (
+            "packages/new/package.json",
+            r#"{"name": "new", "dependencies": {"foo": "^3.0.0"}}"#,
+        ),
+        ("pnpm-workspace.yaml", "packages: ['packages/*']\n"),
+        (
+            "pnpm-lock.yaml",
+            "lockfileVersion: '9.0'
 importers:
   .:
     devDependencies:
       foo: {specifier: ^1.0.0, version: 1.2.3}
   packages/a:
     dependencies:
-      foo: {specifier: ^1.0.0, version: 1.2.3}
+      foo: {specifier: ^2.0.0, version: 2.3.4}
 ",
-    );
-    let output = npd_binary()
-        .current_dir(tmp.path())
-        .arg("-u")
-        .output()
-        .unwrap();
+        ),
+    ])
+}
+
+fn update(cwd: &std::path::Path) -> std::process::Output {
+    npd_binary().current_dir(cwd).arg("-u").output().unwrap()
+}
+
+fn assert_pinned(root: &std::path::Path, manifest: &str, version: &str) {
+    let content = std::fs::read_to_string(root.join(manifest)).unwrap();
+    let expected = format!(r#""foo": "{version}""#);
+    assert!(content.contains(&expected), "{manifest}: {content}");
+}
+
+#[test]
+fn cli_pnpm_workspace_pins_each_project_to_its_own_version() {
+    let tmp = pnpm_workspace();
+    let output = update(tmp.path());
     assert_eq!(output.status.code(), Some(1));
-    for manifest in ["package.json", "packages/a/package.json"] {
-        let content = std::fs::read_to_string(tmp.path().join(manifest)).unwrap();
-        assert!(
-            content.contains(r#""foo": "1.2.3""#),
-            "{manifest}: {content}"
-        );
-    }
+    assert_pinned(tmp.path(), "package.json", "1.2.3");
+    assert_pinned(tmp.path(), "packages/a/package.json", "2.3.4");
+    assert_pinned(tmp.path(), "packages/new/package.json", "^3.0.0");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("packages/new not checked"), "{stderr}");
+}
+
+#[test]
+fn cli_run_inside_a_pnpm_workspace_project() {
+    let tmp = pnpm_workspace();
+    let output = update(&tmp.path().join("packages/a"));
+    assert_eq!(output.status.code(), Some(1));
+    assert_pinned(tmp.path(), "packages/a/package.json", "2.3.4");
+
+    let output = update(&tmp.path().join("packages/new"));
+    assert_eq!(output.status.code(), Some(2));
+    assert_pinned(tmp.path(), "packages/new/package.json", "^3.0.0");
+}
+
+#[test]
+fn cli_npm_workspace_pins_each_project_to_its_own_version() {
+    let tmp = workspace(&[
+        ("package.json", r#"{"workspaces": ["packages/*"]}"#),
+        (
+            "packages/a/package.json",
+            r#"{"name": "a", "dependencies": {"foo": "^2.0.0"}}"#,
+        ),
+        (
+            "packages/b/package.json",
+            r#"{"name": "b", "dependencies": {"foo": "^1.0.0"}}"#,
+        ),
+        (
+            "package-lock.json",
+            r#"{"lockfileVersion": 3, "packages": {
+                "node_modules/foo": {"version": "1.2.3"},
+                "packages/a/node_modules/foo": {"version": "2.3.4"}
+            }}"#,
+        ),
+    ]);
+    update(tmp.path());
+    assert_pinned(tmp.path(), "packages/a/package.json", "2.3.4");
+    assert_pinned(tmp.path(), "packages/b/package.json", "1.2.3");
 }

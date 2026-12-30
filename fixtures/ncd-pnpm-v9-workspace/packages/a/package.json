@@ -1,0 +1,7 @@
+{
+  "name": "@ncd/a",
+  "dependencies": {
+    "@ncd/b": "workspace:*",
+    "bar": "^2.0.0"
+  }
+}

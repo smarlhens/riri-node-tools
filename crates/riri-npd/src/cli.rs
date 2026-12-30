@@ -5,7 +5,10 @@ use anyhow::{Context, Result};
 use clap::Parser;
 use comfy_table::{Table, presets};
 use console::style;
-use riri_common::{LockfileVersions, PackageJsonFile, PackageManager, detect_lockfile};
+use riri_common::{
+    LockfileVersions, PackageJsonFile, PackageManager, ProjectVersions, detect_lockfile,
+    project_dir,
+};
 use riri_lockfile::{ParsedLockfile, parse_lockfile};
 use riri_task_runner::{RendererMode, TaskRunner};
 use std::path::{Path, PathBuf};
@@ -148,7 +151,19 @@ fn run(args: &Args) -> Result<i32> {
     };
 
     let task = runner.task("Computing dependency pins...");
-    let pins = pin_dependencies(&pkg_file.parsed, lockfile.versions())
+    let dir = project_dir(&lockfile_result.path, &cwd);
+    if !lockfile.versions().has_project(&dir) {
+        task.fail("Computing dependency pins");
+        anyhow::bail!(
+            "{} does not list the project `{dir}`",
+            lockfile_result.package_manager.lockfile_name()
+        );
+    }
+    let versions = ProjectVersions {
+        lockfile: lockfile.versions(),
+        dir: &dir,
+    };
+    let pins = pin_dependencies(&pkg_file.parsed, &versions)
         .map_err(|e| anyhow::anyhow!("pin_dependencies failed: {e}"))?;
     task.complete("Computed dependency pins");
 
@@ -437,6 +452,45 @@ fn generate_update_hint(args: &Args) -> String {
     parts.join(" ")
 }
 
+/// Pins one member, and writes its manifest under `--update`. `None`, with a
+/// warning, when the lockfile does not have it.
+fn pin_member(
+    args: &Args,
+    member: &riri_workspace::WorkspaceMember,
+    lockfile: &ParsedLockfile,
+    lockfile_result: &riri_common::LockFileResult,
+) -> Result<Option<(Vec<VersionToPin>, PackageJsonFile)>> {
+    let dir = project_dir(&lockfile_result.path, &member.dir);
+    if !lockfile.versions().has_project(&dir) {
+        if !args.quiet {
+            eprintln!(
+                "  {} {dir} not checked: {} does not list it",
+                style("⚠").yellow(),
+                lockfile_result.package_manager.lockfile_name()
+            );
+        }
+        return Ok(None);
+    }
+    let versions = ProjectVersions {
+        lockfile: lockfile.versions(),
+        dir: &dir,
+    };
+    let mut pkg_file = PackageJsonFile::read(&member.manifest_path)
+        .map_err(|e| anyhow::anyhow!("{}: {e}", member.name))?;
+    let pins = pin_dependencies(&pkg_file.parsed, &versions)
+        .map_err(|e| anyhow::anyhow!("{}: pin_dependencies failed: {e}", member.name))?;
+    if args.update && !pins.is_empty() {
+        apply_pins(&mut pkg_file, &pins);
+        let written = if args.sort {
+            pkg_file.write_sorted()
+        } else {
+            pkg_file.write()
+        };
+        written.map_err(|e| anyhow::anyhow!("{}: write failed: {e}", member.name))?;
+    }
+    Ok(Some((pins, pkg_file)))
+}
+
 fn run_workspace(
     args: &Args,
     runner: &TaskRunner,
@@ -492,24 +546,11 @@ fn run_workspace(
     let mut worst = EXIT_OK;
 
     for member in members {
-        let mut pkg_file = PackageJsonFile::read(&member.manifest_path)
-            .map_err(|e| anyhow::anyhow!("{}: {e}", member.name))?;
-        let pins = pin_dependencies(&pkg_file.parsed, lockfile.versions())
-            .map_err(|e| anyhow::anyhow!("{}: pin_dependencies failed: {e}", member.name))?;
+        let Some((pins, pkg_file)) = pin_member(args, &member, &lockfile, &lockfile_result)? else {
+            continue;
+        };
         if !pins.is_empty() {
             worst = EXIT_PINS_PENDING;
-        }
-        if args.update && !pins.is_empty() {
-            apply_pins(&mut pkg_file, &pins);
-            if args.sort {
-                pkg_file
-                    .write_sorted()
-                    .map_err(|e| anyhow::anyhow!("{}: write failed: {e}", member.name))?;
-            } else {
-                pkg_file
-                    .write()
-                    .map_err(|e| anyhow::anyhow!("{}: write failed: {e}", member.name))?;
-            }
         }
         per_member.push((member, pins, pkg_file));
     }

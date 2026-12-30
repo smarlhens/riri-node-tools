@@ -9,11 +9,19 @@ use std::collections::HashMap;
 
 impl LockfileGraph for NpmPackageLock {
     fn dep_graph(&self, package_json: &PackageJson) -> Result<LockGraph, GraphError> {
+        self.project_graph(package_json, ".")
+    }
+
+    fn project_graph(
+        &self,
+        package_json: &PackageJson,
+        dir: &str,
+    ) -> Result<LockGraph, GraphError> {
         match self {
             Self::V2 {
                 packages: Some(p), ..
             }
-            | Self::V3 { packages: p } => Ok(graph_from_packages(p, package_json)),
+            | Self::V3 { packages: p } => Ok(graph_from_packages(p, package_json, dir)),
             Self::V1 { dependencies } | Self::V2 { dependencies, .. } => {
                 Ok(graph_from_nested(dependencies, package_json))
             }
@@ -59,10 +67,12 @@ fn resolve_key(
     }
 }
 
-/// Build a graph from the v2/v3 `packages` map (path-keyed, hoisted).
+/// Build a graph from the v2/v3 `packages` map (path-keyed, hoisted), rooted in
+/// the project in `dir`.
 fn graph_from_packages(
     packages: &HashMap<String, NpmLockEntry>,
     package_json: &PackageJson,
+    dir: &str,
 ) -> LockGraph {
     let mut graph = LockGraph::default();
     let mut key_to_idx: HashMap<String, usize> = HashMap::new();
@@ -120,8 +130,9 @@ fn graph_from_packages(
         }
     }
 
+    let project_key = if dir == "." { "" } else { dir };
     add_roots(&mut graph, package_json, |name| {
-        resolve_key(packages, "", name).and_then(|k| key_to_idx.get(&k).copied())
+        resolve_key(packages, project_key, name).and_then(|k| key_to_idx.get(&k).copied())
     });
     graph
 }
@@ -400,5 +411,25 @@ mod tests {
         // nested b@2.5.0 wins over top-level b@1.0.0.
         let b = &graph.nodes[a.deps[0].node];
         assert_eq!((b.name.as_str(), b.version.as_str()), ("b", "2.5.0"));
+    }
+
+    #[test]
+    fn project_roots_prefer_the_version_under_the_project() {
+        let lock = NpmPackageLock::parse(
+            r#"{"lockfileVersion": 3, "packages": {
+                "node_modules/foo": {"version": "1.0.0"},
+                "packages/a/node_modules/foo": {"version": "2.0.0"}
+            }}"#,
+        )
+        .unwrap();
+        let pkg: PackageJson = serde_json::from_str(r#"{"dependencies": {"foo": "*"}}"#).unwrap();
+        for (dir, expected) in [
+            (".", "1.0.0"),
+            ("packages/a", "2.0.0"),
+            ("packages/b", "1.0.0"),
+        ] {
+            let graph = lock.project_graph(&pkg, dir).unwrap();
+            assert_eq!(graph.nodes[graph.roots[0].node].version, expected, "{dir}");
+        }
     }
 }

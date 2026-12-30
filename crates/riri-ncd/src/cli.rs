@@ -5,7 +5,8 @@ use anyhow::{Context, Result};
 use clap::Parser;
 use console::style;
 use riri_common::{
-    LockGraph, NpmrcRegistryConfig, PackageJson, PackageManager, detect_lockfile, find_package_json,
+    LockGraph, NpmrcRegistryConfig, PackageJson, PackageManager, detect_lockfile,
+    find_package_json, project_dir,
 };
 use riri_lockfile::{ParsedLockfile, parse_lockfile};
 use riri_task_runner::{RendererMode, TaskRunner};
@@ -65,13 +66,14 @@ fn load_graph(
     manager: PackageManager,
     lockfile_path: &Path,
     package_json: &PackageJson,
+    dir: &str,
 ) -> Result<LockGraph> {
     let content = std::fs::read_to_string(lockfile_path)
         .with_context(|| format!("failed to read {}", lockfile_path.display()))?;
     parse_lockfile(manager, &content)
         .with_context(|| format!("failed to parse {}", manager.lockfile_name()))?
         .graph()
-        .dep_graph(package_json)
+        .project_graph(package_json, dir)
         .map_err(|e| anyhow::anyhow!("failed to build dependency graph: {e}"))
 }
 
@@ -124,7 +126,7 @@ pub fn run_with_source(args: &Args, cwd: &Path, source: &dyn DeprecationSource) 
     };
 
     let task = runner.task("Reading package.json...");
-    let (package_json, _) = match find_package_json(cwd) {
+    let (package_json, manifest_path) = match find_package_json(cwd) {
         Ok(found) => {
             task.complete("Read package.json");
             found
@@ -140,6 +142,7 @@ pub fn run_with_source(args: &Args, cwd: &Path, source: &dyn DeprecationSource) 
         lockfile_result.package_manager,
         &lockfile_result.path,
         &package_json,
+        &project_dir(&lockfile_result.path, manifest_path.parent().unwrap_or(cwd)),
     ) {
         Ok(graph) => {
             task.complete("Built dependency graph");
@@ -232,11 +235,13 @@ fn read_member_pkg(member: &WorkspaceMember) -> Result<PackageJson> {
 }
 
 /// Build each member's report against the shared root lockfile, fetching every
-/// referenced packument once. Members are returned in enumeration order.
+/// referenced packument once. Members are returned in enumeration order, without
+/// those the lockfile does not have: nothing is known of their dependencies.
 fn analyze_workspace(
     project: &WorkspaceProject,
     runner: &TaskRunner,
     source: &dyn DeprecationSource,
+    quiet: bool,
 ) -> Result<Vec<(WorkspaceMember, Report)>> {
     let members = project
         .members()
@@ -279,14 +284,29 @@ fn analyze_workspace(
 
     let task = runner.task("Building dependency graphs...");
     let mut member_graphs: Vec<(WorkspaceMember, LockGraph)> = Vec::new();
+    let mut skipped: Vec<String> = Vec::new();
     for member in members {
+        let dir = project_dir(&lockfile_result.path, &member.dir);
+        if !lockfile.versions().has_project(&dir) {
+            skipped.push(dir);
+            continue;
+        }
         let pkg = read_member_pkg(&member).map_err(|e| anyhow::anyhow!("{}: {e}", member.name))?;
-        let graph = lockfile.graph().dep_graph(&pkg).map_err(|e| {
+        let graph = lockfile.graph().project_graph(&pkg, &dir).map_err(|e| {
             anyhow::anyhow!("{}: failed to build dependency graph: {e}", member.name)
         })?;
         member_graphs.push((member, graph));
     }
     task.complete("Built dependency graphs");
+    if !quiet {
+        for dir in skipped {
+            eprintln!(
+                "  {} {dir} not checked: {} does not list it",
+                style("⚠").yellow(),
+                lockfile_result.package_manager.lockfile_name()
+            );
+        }
+    }
 
     let mut names: Vec<String> = member_graphs
         .iter()
@@ -385,7 +405,7 @@ pub fn run_workspace_with_source(
         install_debug_subscriber();
     }
     let runner = TaskRunner::new(renderer_mode(args));
-    let per_member = analyze_workspace(project, &runner, source)?;
+    let per_member = analyze_workspace(project, &runner, source, args.quiet)?;
 
     if per_member.is_empty() {
         if !args.quiet {
@@ -538,7 +558,7 @@ mod tests {
         let path = fixture(dir);
         let result = detect_lockfile(&path).unwrap();
         let (pkg, _) = find_package_json(&path).unwrap();
-        let graph = load_graph(result.package_manager, &result.path, &pkg).unwrap();
+        let graph = load_graph(result.package_manager, &result.path, &pkg, ".").unwrap();
         analyze(&graph, "ncd-fixture", source).unwrap()
     }
 
@@ -636,7 +656,7 @@ mod tests {
         let project =
             riri_workspace::detect(&fixture("ncd-npm-workspace")).expect("workspace detected");
         let runner = TaskRunner::new(RendererMode::Silent);
-        let per_member = analyze_workspace(&project, &runner, &source).unwrap();
+        let per_member = analyze_workspace(&project, &runner, &source, true).unwrap();
         assert_eq!(per_member.len(), 2);
 
         let by_name: HashMap<&str, &Report> = per_member
@@ -651,6 +671,88 @@ mod tests {
         let b = by_name["@ncd/b"];
         assert!(b.deprecated.is_empty());
         assert!(b.tree.is_none());
+    }
+
+    /// The root declares `foo` itself, through a catalog; `a` reaches it through
+    /// `bar`, and `b` does not.
+    #[test]
+    fn pnpm_workspace_charges_each_project_for_its_own_dependencies() {
+        let source = stub(&[
+            (
+                "bar",
+                r#"{"versions": {"2.0.0": {"dependencies": {"foo": "~1.0.0"}}}}"#,
+            ),
+            (
+                "foo",
+                r#"{"versions": {"1.0.0": {"deprecated": "gone"}, "1.1.0": {}}}"#,
+            ),
+            ("qux", r#"{"versions": {"1.0.0": {}}}"#),
+        ]);
+        let project = riri_workspace::detect(&fixture("ncd-pnpm-v9-workspace")).unwrap();
+        let runner = TaskRunner::new(RendererMode::Silent);
+        let per_member = analyze_workspace(&project, &runner, &source, true).unwrap();
+        let found: Vec<_> = per_member
+            .iter()
+            .map(|(member, report)| {
+                let findings: Vec<_> = report
+                    .deprecated
+                    .iter()
+                    .map(|f| (f.name.as_str(), f.direct_dependents.join(",")))
+                    .collect();
+                (member.name.as_str(), findings)
+            })
+            .collect();
+        assert_eq!(
+            found,
+            [
+                ("ncd-workspace", vec![("foo", "foo".to_string())]),
+                ("@ncd/a", vec![("foo", "bar".to_string())]),
+                ("@ncd/b", vec![]),
+            ]
+        );
+    }
+
+    #[test]
+    fn run_inside_a_pnpm_workspace_project_checks_that_project() {
+        let source = stub(&[
+            ("bar", r#"{"versions": {"2.0.0": {}}}"#),
+            (
+                "foo",
+                r#"{"versions": {"1.0.0": {"deprecated": "gone"}, "1.1.0": {}}}"#,
+            ),
+            ("qux", r#"{"versions": {"1.0.0": {}}}"#),
+        ]);
+        let args = args();
+        let root = fixture("ncd-pnpm-v9-workspace");
+        let run = |dir: &str| run_with_source(&args, &root.join(dir), &source).unwrap();
+        assert_eq!(run("packages/a"), EXIT_DEPRECATED_FOUND);
+        assert_eq!(run("packages/b"), EXIT_OK);
+    }
+
+    #[test]
+    fn workspace_leaves_out_a_member_the_lockfile_lacks() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        for (name, content) in [
+            ("package.json", r#"{"name": "root"}"#),
+            (
+                "packages/new/package.json",
+                r#"{"name": "new", "dependencies": {"foo": "1"}}"#,
+            ),
+            ("pnpm-workspace.yaml", "packages: ['packages/*']"),
+            (
+                "pnpm-lock.yaml",
+                "lockfileVersion: '9.0'\nimporters:\n  .: {}\n",
+            ),
+        ] {
+            let path = tmp.path().join(name);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, content).unwrap();
+        }
+        let project = riri_workspace::detect(tmp.path()).unwrap();
+        let runner = TaskRunner::new(RendererMode::Silent);
+        let per_member = analyze_workspace(&project, &runner, &stub(&[]), true).unwrap();
+        let names: Vec<_> = per_member.iter().map(|(m, _)| m.name.as_str()).collect();
+        assert_eq!(names, ["root"]);
     }
 
     #[test]
