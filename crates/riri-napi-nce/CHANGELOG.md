@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.4.4](https://github.com/smarlhens/riri-node-tools/compare/@smarlhens/npm-check-engines-v1.4.3...@smarlhens/npm-check-engines-v1.4.4) (2026-12-30)
+
+
+### Chores
+
+* **deps:** bump & dedupe npm dependencies ([4ee3dd9](https://github.com/smarlhens/riri-node-tools/commit/4ee3dd9435a91292ff1bc7090ab2ec46f868ad11))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * riri-nce bumped from 0.2.3 to 0.2.4
+    * riri-semver-range bumped from 0.1.4 to 0.1.5
+
 ## [1.4.3](https://github.com/smarlhens/riri-node-tools/compare/@smarlhens/npm-check-engines-v1.4.2...@smarlhens/npm-check-engines-v1.4.3) (2026-11-08)
 
 

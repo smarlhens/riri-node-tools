@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.3.1](https://github.com/smarlhens/riri-node-tools/compare/riri-pnpm-v0.3.0...riri-pnpm-v0.3.1) (2026-12-30)
+
+
+### Features
+
+* support pnpm lockfile v13 ([4df123b](https://github.com/smarlhens/riri-node-tools/commit/4df123b92c054708f63f2a2236194c596f2097cd))
+
+
+### Bug Fixes
+
+* follow npm aliases in deprecation reports of pnpm projects ([680a421](https://github.com/smarlhens/riri-node-tools/commit/680a421e8ba7729c605186862e630a6031a606c5))
+* read the dependencies of pnpm v5 & v6 lockfiles without workspace ([1c1f848](https://github.com/smarlhens/riri-node-tools/commit/1c1f848264ad0aecca3d716ef62bc699ea1d2cd5))
+* read the range of catalog dependencies in deprecation reports ([b7bc709](https://github.com/smarlhens/riri-node-tools/commit/b7bc7092752bf9dcd949e30c11e89e0c4d665074))
+* scope pins & deprecation reports to each workspace project ([29a5a4f](https://github.com/smarlhens/riri-node-tools/commit/29a5a4ffbf0f712e568d1622aab2b81501b078c3))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * riri-common bumped from 0.3.0 to 0.3.1
+
 ## [0.3.0](https://github.com/smarlhens/riri-node-tools/compare/riri-pnpm-v0.2.1...riri-pnpm-v0.3.0) (2026-11-08)
 
 

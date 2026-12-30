@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.1.6](https://github.com/smarlhens/riri-node-tools/compare/@smarlhens/npm-check-deprecations-v0.1.5...@smarlhens/npm-check-deprecations-v0.1.6) (2026-12-30)
+
+
+### Features
+
+* support pnpm lockfile v13 ([4df123b](https://github.com/smarlhens/riri-node-tools/commit/4df123b92c054708f63f2a2236194c596f2097cd))
+
+
+### Bug Fixes
+
+* check the root package of pnpm workspaces ([b14e6e2](https://github.com/smarlhens/riri-node-tools/commit/b14e6e29232394156628a0e5e69838bbeaaa326f))
+
+
+### Chores
+
+* **deps:** bump & dedupe npm dependencies ([4ee3dd9](https://github.com/smarlhens/riri-node-tools/commit/4ee3dd9435a91292ff1bc7090ab2ec46f868ad11))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * riri-ncd bumped from 0.2.2 to 0.2.3
+
 ## [0.1.5](https://github.com/smarlhens/riri-node-tools/compare/@smarlhens/npm-check-deprecations-v0.1.4...@smarlhens/npm-check-deprecations-v0.1.5) (2026-11-08)
 
 

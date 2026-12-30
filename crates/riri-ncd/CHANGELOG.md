@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.2.3](https://github.com/smarlhens/riri-node-tools/compare/riri-ncd-v0.2.2...riri-ncd-v0.2.3) (2026-12-30)
+
+
+### Features
+
+* support pnpm lockfile v13 ([4df123b](https://github.com/smarlhens/riri-node-tools/commit/4df123b92c054708f63f2a2236194c596f2097cd))
+
+
+### Bug Fixes
+
+* follow npm aliases in deprecation reports of pnpm projects ([680a421](https://github.com/smarlhens/riri-node-tools/commit/680a421e8ba7729c605186862e630a6031a606c5))
+* read registry responses over 10 mb ([b5bb8ae](https://github.com/smarlhens/riri-node-tools/commit/b5bb8ae075f6e0fbe3cb14aa25b0742ba3bbdbed))
+* scope pins & deprecation reports to each workspace project ([29a5a4f](https://github.com/smarlhens/riri-node-tools/commit/29a5a4ffbf0f712e568d1622aab2b81501b078c3))
+
+
+### Performance Improvements
+
+* share packuments between workspace members ([7fc393d](https://github.com/smarlhens/riri-node-tools/commit/7fc393d5cdb7c4026e5750a3e45221eaca5b710f))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * riri-common bumped from 0.3.0 to 0.3.1
+    * riri-lockfile bumped from 0.1.3 to 0.1.4
+    * riri-npm bumped from 0.2.2 to 0.2.3
+    * riri-pnpm bumped from 0.3.0 to 0.3.1
+    * riri-semver-range bumped from 0.1.4 to 0.1.5
+    * riri-workspace bumped from 0.1.7 to 0.1.8
+    * riri-yarn bumped from 0.1.7 to 0.1.8
+
 ## [0.2.2](https://github.com/smarlhens/riri-node-tools/compare/riri-ncd-v0.2.1...riri-ncd-v0.2.2) (2026-11-08)
 
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.5](https://github.com/smarlhens/riri-node-tools/compare/riri-semver-range-v0.1.4...riri-semver-range-v0.1.5) (2026-12-30)
+
+
+### Chores
+
+* **deps:** bump rust dependencies ([aa318a9](https://github.com/smarlhens/riri-node-tools/commit/aa318a91d1e9b204f130102cb07b776261dc1052))
+
 ## [0.1.4](https://github.com/smarlhens/riri-node-tools/compare/riri-semver-range-v0.1.3...riri-semver-range-v0.1.4) (2026-11-02)
 
 

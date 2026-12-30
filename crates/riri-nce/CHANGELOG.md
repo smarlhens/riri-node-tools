@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.2.4](https://github.com/smarlhens/riri-node-tools/compare/riri-nce-v0.2.3...riri-nce-v0.2.4) (2026-12-30)
+
+
+### Code Refactoring
+
+* replace unmaintained chrono with jiff ([fd8f27f](https://github.com/smarlhens/riri-node-tools/commit/fd8f27f83c4d59a0148595fa5b009eaa977a167a))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * riri-common bumped from 0.3.0 to 0.3.1
+    * riri-lockfile bumped from 0.1.3 to 0.1.4
+    * riri-node-lifecycle bumped from 0.1.7 to 0.1.8
+    * riri-npm bumped from 0.2.2 to 0.2.3
+    * riri-pnpm bumped from 0.3.0 to 0.3.1
+    * riri-semver-range bumped from 0.1.4 to 0.1.5
+    * riri-yarn bumped from 0.1.7 to 0.1.8
+
 ## [0.2.3](https://github.com/smarlhens/riri-node-tools/compare/riri-nce-v0.2.2...riri-nce-v0.2.3) (2026-11-08)
 
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/smarlhens/riri-node-tools/compare/riri-common-v0.3.0...riri-common-v0.3.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* scope pins & deprecation reports to each workspace project ([29a5a4f](https://github.com/smarlhens/riri-node-tools/commit/29a5a4ffbf0f712e568d1622aab2b81501b078c3))
+
 ## [0.3.0](https://github.com/smarlhens/riri-node-tools/compare/riri-common-v0.2.1...riri-common-v0.3.0) (2026-11-08)
 
 

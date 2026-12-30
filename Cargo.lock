@@ -1417,7 +1417,7 @@ version = "0.1.0"
 
 [[package]]
 name = "riri-common"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "detect-indent",
  "riri-find-up",
@@ -1437,7 +1437,7 @@ dependencies = [
 
 [[package]]
 name = "riri-lockfile"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "riri-common",
  "riri-npm",
@@ -1450,7 +1450,7 @@ dependencies = [
 
 [[package]]
 name = "riri-napi-ncd"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "napi",
  "napi-build",
@@ -1460,7 +1460,7 @@ dependencies = [
 
 [[package]]
 name = "riri-napi-nce"
-version = "1.4.3"
+version = "1.4.4"
 dependencies = [
  "napi",
  "napi-build",
@@ -1473,7 +1473,7 @@ dependencies = [
 
 [[package]]
 name = "riri-napi-npd"
-version = "1.2.2"
+version = "1.2.3"
 dependencies = [
  "napi",
  "napi-build",
@@ -1484,7 +1484,7 @@ dependencies = [
 
 [[package]]
 name = "riri-ncd"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "anyhow",
  "clap",
@@ -1510,7 +1510,7 @@ dependencies = [
 
 [[package]]
 name = "riri-nce"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "anyhow",
  "clap",
@@ -1538,7 +1538,7 @@ dependencies = [
 
 [[package]]
 name = "riri-node-lifecycle"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "anyhow",
  "jiff",
@@ -1552,7 +1552,7 @@ dependencies = [
 
 [[package]]
 name = "riri-npd"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -1578,7 +1578,7 @@ dependencies = [
 
 [[package]]
 name = "riri-npm"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "insta",
  "riri-common",
@@ -1590,7 +1590,7 @@ dependencies = [
 
 [[package]]
 name = "riri-pnpm"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "insta",
  "riri-common",
@@ -1605,7 +1605,7 @@ dependencies = [
 
 [[package]]
 name = "riri-semver-range"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "criterion",
  "nodejs-semver",
@@ -1624,7 +1624,7 @@ dependencies = [
 
 [[package]]
 name = "riri-workspace"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "globset",
  "insta",
@@ -1640,7 +1640,7 @@ dependencies = [
 
 [[package]]
 name = "riri-yarn"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "insta",
  "riri-common",
@@ -2476,7 +2476,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "anyhow",
  "clap",

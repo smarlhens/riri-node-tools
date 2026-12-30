@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.2.1](https://github.com/smarlhens/riri-node-tools/compare/riri-npd-v0.2.0...riri-npd-v0.2.1) (2026-12-30)
+
+
+### Features
+
+* support pnpm lockfile v13 ([4df123b](https://github.com/smarlhens/riri-node-tools/commit/4df123b92c054708f63f2a2236194c596f2097cd))
+
+
+### Bug Fixes
+
+* check the root package of pnpm workspaces ([b14e6e2](https://github.com/smarlhens/riri-node-tools/commit/b14e6e29232394156628a0e5e69838bbeaaa326f))
+* scope pins & deprecation reports to each workspace project ([29a5a4f](https://github.com/smarlhens/riri-node-tools/commit/29a5a4ffbf0f712e568d1622aab2b81501b078c3))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * riri-common bumped from 0.3.0 to 0.3.1
+    * riri-lockfile bumped from 0.1.3 to 0.1.4
+    * riri-npm bumped from 0.2.2 to 0.2.3
+    * riri-pnpm bumped from 0.3.0 to 0.3.1
+    * riri-workspace bumped from 0.1.7 to 0.1.8
+    * riri-yarn bumped from 0.1.7 to 0.1.8
+
 ## [0.2.0](https://github.com/smarlhens/riri-node-tools/compare/riri-npd-v0.1.6...riri-npd-v0.2.0) (2026-11-08)
 
 
