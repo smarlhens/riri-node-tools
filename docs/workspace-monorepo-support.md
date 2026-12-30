@@ -202,7 +202,7 @@ Fixture deps use fake names per existing convention.
 ### `riri-npd` integration
 
 - Multi-member fixture: pin pending exit code 1
-- `-u` rewrites each member's `package.json`, root untouched
+- `-u` rewrites each member's `package.json`; root untouched, except with pnpm where the root is a member
 - Verbose output sections per member, dedup zero-pin members
 - JSON workspace schema
 - `--pin-catalog` orthogonal with workspace mode (pnpm fixture)

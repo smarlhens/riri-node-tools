@@ -147,7 +147,7 @@ Options:
 
 ## Workspace mode
 
-When run from the root of an npm, pnpm, or yarn workspace, `ncd` auto-detects the workspace and analyzes each member's dependency tree against the shared root lockfile. Output is grouped per member; only members that pull in a deprecated package are shown.
+When run from the root of an npm, pnpm, or yarn workspace, `ncd` auto-detects the workspace and analyzes each member's dependency tree against the shared root lockfile. In a pnpm workspace the root `package.json` is analyzed too, as pnpm always makes it part of the workspace. Output is grouped per member; only members that pull in a deprecated package are shown.
 
 ---
 

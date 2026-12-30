@@ -370,3 +370,47 @@ fn cli_help_lists_core_flags() {
         "should show --enable-save-exact"
     );
 }
+
+#[test]
+fn cli_pnpm_workspace_update_pins_the_root() {
+    let tmp = tempfile::TempDir::new().unwrap();
+    let write = |name: &str, content: &str| {
+        let path = tmp.path().join(name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, content).unwrap();
+    };
+    write(
+        "package.json",
+        r#"{"name": "root", "devDependencies": {"foo": "^1.0.0"}}"#,
+    );
+    write(
+        "packages/a/package.json",
+        r#"{"name": "a", "dependencies": {"foo": "^1.0.0"}}"#,
+    );
+    write("pnpm-workspace.yaml", "packages: ['packages/*']\n");
+    write(
+        "pnpm-lock.yaml",
+        "lockfileVersion: '9.0'
+importers:
+  .:
+    devDependencies:
+      foo: {specifier: ^1.0.0, version: 1.2.3}
+  packages/a:
+    dependencies:
+      foo: {specifier: ^1.0.0, version: 1.2.3}
+",
+    );
+    let output = npd_binary()
+        .current_dir(tmp.path())
+        .arg("-u")
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    for manifest in ["package.json", "packages/a/package.json"] {
+        let content = std::fs::read_to_string(tmp.path().join(manifest)).unwrap();
+        assert!(
+            content.contains(r#""foo": "1.2.3""#),
+            "{manifest}: {content}"
+        );
+    }
+}

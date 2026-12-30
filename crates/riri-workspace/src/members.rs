@@ -1,4 +1,4 @@
-use crate::detect::{WorkspaceError, WorkspaceProject};
+use crate::detect::{MANIFEST, ROOT_PATTERN, WorkspaceError, WorkspaceProject};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
@@ -15,13 +15,10 @@ pub(crate) fn enumerate(
 ) -> Result<Vec<WorkspaceMember>, WorkspaceError> {
     let mut out: Vec<WorkspaceMember> = Vec::new();
     let mut seen: BTreeSet<PathBuf> = BTreeSet::new();
-    walk(
-        project.root(),
-        project.root(),
-        &project.globs,
-        &mut out,
-        &mut seen,
-    )?;
+    if project.includes_root {
+        push_member(project.root(), ROOT_PATTERN, &mut out, &mut seen);
+    }
+    walk(project.root(), project, &mut out, &mut seen)?;
     out.sort_by(|a, b| a.manifest_path.cmp(&b.manifest_path));
     Ok(out)
 }
@@ -29,8 +26,7 @@ pub(crate) fn enumerate(
 #[allow(clippy::result_large_err)]
 fn walk(
     dir: &Path,
-    root: &Path,
-    globs: &globset::GlobSet,
+    project: &WorkspaceProject,
     out: &mut Vec<WorkspaceMember>,
     seen: &mut BTreeSet<PathBuf>,
 ) -> Result<(), WorkspaceError> {
@@ -52,26 +48,39 @@ fn walk(
             continue;
         }
 
-        let rel = entry_path.strip_prefix(root).unwrap_or(&entry_path);
+        let rel = entry_path
+            .strip_prefix(project.root())
+            .unwrap_or(&entry_path);
         let rel_str = path_to_forward_slash(rel);
-        if globs.is_match(&rel_str) {
-            let manifest = entry_path.join("package.json");
-            if manifest.is_file() {
-                let canonical = manifest.canonicalize().unwrap_or_else(|_| manifest.clone());
-                if seen.insert(canonical) {
-                    let member_name = member_name(&manifest, &rel_str);
-                    out.push(WorkspaceMember {
-                        name: member_name,
-                        dir: entry_path.clone(),
-                        manifest_path: manifest,
-                    });
-                }
-            }
+        let manifest = format!("{rel_str}/{MANIFEST}");
+        if project.included.is_match(&manifest) && !project.excluded.is_match(&manifest) {
+            push_member(&entry_path, &rel_str, out, seen);
         }
 
-        walk(&entry_path, root, globs, out, seen)?;
+        walk(&entry_path, project, out, seen)?;
     }
     Ok(())
+}
+
+/// Records the package in `dir`, unless it has no manifest or is already known.
+fn push_member(
+    dir: &Path,
+    rel: &str,
+    out: &mut Vec<WorkspaceMember>,
+    seen: &mut BTreeSet<PathBuf>,
+) {
+    let manifest = dir.join(MANIFEST);
+    if !manifest.is_file() {
+        return;
+    }
+    let canonical = manifest.canonicalize().unwrap_or_else(|_| manifest.clone());
+    if seen.insert(canonical) {
+        out.push(WorkspaceMember {
+            name: member_name(&manifest, rel),
+            dir: dir.to_path_buf(),
+            manifest_path: manifest,
+        });
+    }
 }
 
 fn member_name(manifest: &Path, rel: &str) -> String {
