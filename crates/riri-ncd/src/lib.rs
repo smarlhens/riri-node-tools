@@ -9,6 +9,7 @@ pub mod render;
 pub use analyze::Report;
 pub use riri_common::{LockGraph, NpmrcRegistryConfig};
 
+use riri_semver_range::ParsedRange;
 use semver::Version;
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -102,13 +103,51 @@ impl PackumentVersion {
         }
     }
 
-    /// Declared range for `name` across runtime + optional deps.
+    /// Ranges declared for the package `name` across runtime + optional deps,
+    /// `npm:` aliases of it included: those that admit `version`, since each may
+    /// have installed it. When none does, the one under the package's own name
+    /// goes before those of its aliases.
     #[must_use]
-    pub fn declared_range(&self, name: &str) -> Option<&str> {
-        self.dependencies
-            .get(name)
-            .or_else(|| self.optional_dependencies.get(name))
-            .map(String::as_str)
+    pub fn declared_ranges(&self, name: &str, version: &str) -> Vec<&str> {
+        let mut declared: Vec<(&str, &str)> = self
+            .dependencies
+            .iter()
+            .chain(&self.optional_dependencies)
+            .filter_map(|(key, specifier)| {
+                let (target, range) = package_and_range(key, specifier);
+                (target == name).then_some((key.as_str(), range))
+            })
+            .collect();
+        declared.sort_by_key(|&(key, _)| (key != name, key));
+
+        let version = Version::parse(version).ok();
+        let mut ranges: Vec<&str> = Vec::new();
+        for &(_, range) in &declared {
+            let admits = version.as_ref().is_some_and(|version| {
+                ParsedRange::parse(range).is_ok_and(|range| range.satisfies(version))
+            });
+            if admits && !ranges.contains(&range) {
+                ranges.push(range);
+            }
+        }
+        if ranges.is_empty() {
+            ranges.extend(declared.first().map(|&(_, range)| range));
+        }
+        ranges
+    }
+}
+
+/// The package and range a dependency stands for: those of its target for an
+/// `npm:` alias (`npm:foo@^1.0.0`), its own name and range otherwise.
+pub(crate) fn package_and_range<'a>(name: &'a str, specifier: &'a str) -> (&'a str, &'a str) {
+    let Some(target) = specifier.strip_prefix("npm:") else {
+        return (name, specifier);
+    };
+    match target.rfind('@') {
+        Some(at) if at > 0 => (&target[..at], &target[at + 1..]),
+        // Yarn also takes a bare range after the protocol.
+        _ if ParsedRange::parse(target).is_ok() => (name, target),
+        _ => (target, "*"),
     }
 }
 
