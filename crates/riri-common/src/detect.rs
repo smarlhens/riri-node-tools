@@ -53,6 +53,25 @@ pub fn detect_lockfile(start: &Path) -> Result<LockFileResult, DetectError> {
     })
 }
 
+/// The directory of a project relative to that of its lockfile, the way
+/// lockfiles name it: `packages/a`, or `.` for the lockfile's own.
+#[must_use]
+pub fn project_dir(lockfile: &Path, project: &Path) -> String {
+    let relative = lockfile
+        .parent()
+        .and_then(|root| project.strip_prefix(root).ok())
+        .unwrap_or(Path::new(""));
+    let segments: Vec<_> = relative
+        .components()
+        .map(|segment| segment.as_os_str().to_string_lossy())
+        .collect();
+    if segments.is_empty() {
+        ".".to_string()
+    } else {
+        segments.join("/")
+    }
+}
+
 /// Find and parse `package.json` by walking up from `start`.
 ///
 /// # Errors

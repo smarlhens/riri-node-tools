@@ -2,7 +2,7 @@ mod detect;
 mod npmrc;
 mod package_json_file;
 
-pub use detect::{DetectError, detect_lockfile, find_package_json};
+pub use detect::{DetectError, detect_lockfile, find_package_json, project_dir};
 #[cfg(feature = "graph")]
 pub use npmrc::{DEFAULT_REGISTRY, NpmrcRegistryConfig};
 pub use npmrc::{NpmrcOutcome, upsert_npmrc_flag};
@@ -176,10 +176,44 @@ pub trait LockfileVersions {
         self.version_for(name)
     }
 
+    /// [`Self::resolved_version`] in one workspace project: `dir` is its
+    /// directory, as [`project_dir`] gives it. A package can be locked to
+    /// another version in each project of an npm or pnpm lockfile.
+    fn project_version(&self, _dir: &str, name: &str, range: &str) -> Option<&str> {
+        self.resolved_version(name, range)
+    }
+
+    /// Whether the lockfile has the project in `dir`. Only pnpm lockfiles list
+    /// them all.
+    fn has_project(&self, _dir: &str) -> bool {
+        true
+    }
+
     /// Resolves the locked version of a pnpm catalog entry: `catalog` is
     /// `None` for the default catalog, `Some(name)` for a named one.
     fn catalog_version(&self, _catalog: Option<&str>, name: &str) -> Option<&str> {
         self.version_for(name)
+    }
+}
+
+/// A lockfile seen from one workspace project.
+pub struct ProjectVersions<'a> {
+    pub lockfile: &'a dyn LockfileVersions,
+    /// The project's directory, as [`project_dir`] gives it.
+    pub dir: &'a str,
+}
+
+impl LockfileVersions for ProjectVersions<'_> {
+    fn version_for(&self, name: &str) -> Option<&str> {
+        self.lockfile.version_for(name)
+    }
+
+    fn resolved_version(&self, name: &str, range: &str) -> Option<&str> {
+        self.lockfile.project_version(self.dir, name, range)
+    }
+
+    fn catalog_version(&self, catalog: Option<&str>, name: &str) -> Option<&str> {
+        self.lockfile.catalog_version(catalog, name)
     }
 }
 
@@ -260,6 +294,20 @@ pub trait LockfileGraph {
     /// # Errors
     /// Returns [`GraphError`] for structurally broken lockfiles.
     fn dep_graph(&self, package_json: &PackageJson) -> Result<LockGraph, GraphError>;
+
+    /// [`Self::dep_graph`] of one workspace project: `package_json` is its
+    /// manifest and `dir` its directory, as [`project_dir`] gives it. yarn
+    /// lockfiles do not tell projects apart: the default ignores `dir`.
+    ///
+    /// # Errors
+    /// As [`Self::dep_graph`], or the lockfile does not have the project.
+    fn project_graph(
+        &self,
+        package_json: &PackageJson,
+        _dir: &str,
+    ) -> Result<LockGraph, GraphError> {
+        self.dep_graph(package_json)
+    }
 }
 
 /// Bare package name from a `node_modules` path key.

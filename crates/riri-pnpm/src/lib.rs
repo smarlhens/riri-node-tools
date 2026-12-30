@@ -97,6 +97,16 @@ pub struct PnpmImporter {
     pub optional_dependencies: HashMap<String, ImporterDep>,
 }
 
+impl PnpmImporter {
+    fn version_of(&self, name: &str) -> Option<&str> {
+        self.dependencies
+            .get(name)
+            .or_else(|| self.dev_dependencies.get(name))
+            .or_else(|| self.optional_dependencies.get(name))
+            .map(ImporterDep::version)
+    }
+}
+
 /// Either a v5 plain version string (`"1.2.3"`) or a v6+ object with
 /// `specifier` + `version` fields. The `version` is what the lockfile
 /// resolved to (used for pinning).
@@ -251,31 +261,19 @@ impl LockfileEngines for PnpmLockfile {
 
 impl LockfileVersions for PnpmLockfile {
     fn version_for(&self, name: &str) -> Option<&str> {
-        if let Some(importer) = self.root_importer()
-            && let Some(dep) = importer
-                .dependencies
-                .get(name)
-                .or_else(|| importer.dev_dependencies.get(name))
-                .or_else(|| importer.optional_dependencies.get(name))
-        {
-            return Some(dep.version());
-        }
-        let importers = match self {
-            Self::V5 { importers, .. }
-            | Self::V6 { importers, .. }
-            | Self::V9 { importers, .. } => importers,
-        };
-        importers
-            .iter()
-            .filter(|(k, _)| k.as_str() != ".")
-            .find_map(|(_, importer)| {
-                importer
-                    .dependencies
-                    .get(name)
-                    .or_else(|| importer.dev_dependencies.get(name))
-                    .or_else(|| importer.optional_dependencies.get(name))
-                    .map(ImporterDep::version)
-            })
+        self.root_importer()
+            .into_iter()
+            .chain(self.importers().values())
+            .find_map(|importer| importer.version_of(name))
+    }
+
+    fn project_version(&self, dir: &str, name: &str, _range: &str) -> Option<&str> {
+        self.importers().get(dir)?.version_of(name)
+    }
+
+    /// Lockfiles older than v9 leave the importers out without a workspace.
+    fn has_project(&self, dir: &str) -> bool {
+        self.importers().is_empty() || self.importers().contains_key(dir)
     }
 
     /// pnpm only records the catalog entries an importer uses, so a missing one
@@ -414,7 +412,31 @@ impl PnpmLockfile {
 
 #[cfg(feature = "graph")]
 impl LockfileGraph for PnpmLockfile {
+    /// Which project `package_json` belongs to is unknown here: the direct
+    /// dependencies are those of every importer, root and members.
     fn dep_graph(&self, _package_json: &PackageJson) -> Result<LockGraph, GraphError> {
+        Ok(self.graph_of(|_| true))
+    }
+
+    fn project_graph(
+        &self,
+        _package_json: &PackageJson,
+        dir: &str,
+    ) -> Result<LockGraph, GraphError> {
+        if !self.has_project(dir) {
+            return Err(GraphError::Other(format!(
+                "pnpm-lock.yaml does not list the project `{dir}`"
+            )));
+        }
+        Ok(self.graph_of(|importer| importer == dir))
+    }
+}
+
+#[cfg(feature = "graph")]
+impl PnpmLockfile {
+    /// The graph of every package, with the dependencies of the importers
+    /// `selected` picks as roots.
+    fn graph_of(&self, selected: impl Fn(&str) -> bool) -> LockGraph {
         let mut graph = LockGraph::default();
         let mut key_to_idx: HashMap<String, usize> = HashMap::new();
 
@@ -459,9 +481,9 @@ impl LockfileGraph for PnpmLockfile {
             }
         }
 
-        // Roots: every importer (root + workspace members), every bucket.
+        // Roots: every bucket of the selected importers.
         let importers = self.importers();
-        let mut importer_keys: Vec<&String> = importers.keys().collect();
+        let mut importer_keys: Vec<&String> = importers.keys().filter(|id| selected(id)).collect();
         importer_keys.sort();
         for ik in importer_keys {
             let importer = &importers[ik];
@@ -490,7 +512,7 @@ impl LockfileGraph for PnpmLockfile {
             }
         }
 
-        Ok(graph)
+        graph
     }
 }
 

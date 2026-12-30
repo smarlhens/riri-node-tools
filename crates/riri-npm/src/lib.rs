@@ -162,6 +162,22 @@ impl LockfileVersions for NpmPackageLock {
             }
         }
     }
+
+    /// A version that conflicts with the hoisted one is under the project's own
+    /// `node_modules`.
+    fn project_version(&self, dir: &str, name: &str, _range: &str) -> Option<&str> {
+        if let Self::V2 {
+            packages: Some(packages),
+            ..
+        }
+        | Self::V3 { packages } = self
+            && dir != "."
+            && let Some(entry) = packages.get(&format!("{dir}/node_modules/{name}"))
+        {
+            return entry.version.as_deref();
+        }
+        self.version_for(name)
+    }
 }
 
 /// `packages["node_modules/{name}"]`, with the key built on the stack: npd looks

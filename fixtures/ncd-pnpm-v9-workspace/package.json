@@ -1,0 +1,7 @@
+{
+  "name": "ncd-workspace",
+  "private": true,
+  "devDependencies": {
+    "foo": "catalog:"
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "@ncd/b",
+  "dependencies": {
+    "qux": "^1.0.0"
+  }
+}

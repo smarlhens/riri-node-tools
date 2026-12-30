@@ -1,0 +1,39 @@
+lockfileVersion: '9.0'
+
+catalogs:
+  default:
+    foo:
+      specifier: ^1.0.0
+      version: 1.0.0
+
+importers:
+  .:
+    devDependencies:
+      foo:
+        specifier: 'catalog:'
+        version: 1.0.0
+  packages/a:
+    dependencies:
+      '@ncd/b':
+        specifier: workspace:*
+        version: link:../b
+      bar:
+        specifier: ^2.0.0
+        version: 2.0.0
+  packages/b:
+    dependencies:
+      qux:
+        specifier: ^1.0.0
+        version: 1.0.0
+
+packages:
+  bar@2.0.0: {}
+  foo@1.0.0: {}
+  qux@1.0.0: {}
+
+snapshots:
+  bar@2.0.0:
+    dependencies:
+      foo: 1.0.0
+  foo@1.0.0: {}
+  qux@1.0.0: {}
