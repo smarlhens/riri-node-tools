@@ -34,7 +34,7 @@ jobs:
         with:
           node-version: "24"
       - name: Run prek hooks
-        uses: ./.github/actions/setup-prek
+        uses: $/.github/actions/setup-prek
 
   rust:
     runs-on: ubuntu-26.04
@@ -61,7 +61,7 @@ jobs:
         run: cargo test --workspace --verbose
 
   msrv:
-    uses: ./.github/workflows/msrv.yml
+    uses: $/.github/workflows/msrv.yml
 
   readme-drift:
     name: readme-drift - ${{ matrix.crate.name }}
@@ -122,7 +122,7 @@ jobs:
         with:
           node-version-file: .nvmrc
       - name: Install prek
-        uses: ./.github/actions/setup-prek
+        uses: $/.github/actions/setup-prek
         with:
           install-only: true
       - name: Check README drift
