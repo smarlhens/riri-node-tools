@@ -124,3 +124,16 @@ fn pnpm_missing_yaml_is_none() {
     write_lockfile(tmp.path(), "pnpm");
     assert!(detect(tmp.path()).is_none());
 }
+
+#[rstest::rstest]
+#[case::dot("packages: ['.']")]
+#[case::dot_slash("packages: ['./']")]
+#[case::with_exclusion("packages: ['.', '!**/test/**']")]
+#[case::empty("packages: []")]
+fn pnpm_root_only_workspace_is_none(#[case] yaml: &str) {
+    let tmp = TempDir::new().unwrap();
+    fs::write(tmp.path().join("package.json"), r#"{"name":"root"}"#).unwrap();
+    fs::write(tmp.path().join("pnpm-workspace.yaml"), yaml).unwrap();
+    write_lockfile(tmp.path(), "pnpm");
+    assert!(detect(tmp.path()).is_none());
+}

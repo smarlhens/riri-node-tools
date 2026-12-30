@@ -95,3 +95,82 @@ fn empty_when_no_glob_matches() {
     let members = project.members().unwrap();
     assert_eq!(members, [] as [riri_workspace::WorkspaceMember; 0]);
 }
+
+#[test]
+fn lists_the_root_when_a_pattern_names_it() {
+    let tmp = setup(r#"[".","packages/*"]"#, &[("packages/a", "a")]);
+    let members = detect(tmp.path()).unwrap().members().unwrap();
+    let names: Vec<_> = members.iter().map(|m| m.name.as_str()).collect();
+    assert_eq!(names, vec![".", "a"]);
+    assert_eq!(members[0].manifest_path, tmp.path().join("package.json"));
+}
+
+#[test]
+fn matches_patterns_with_dot_slash_and_trailing_slash() {
+    let tmp = setup(
+        r#"["./packages/*","apps/*/"]"#,
+        &[("packages/a", "a"), ("apps/b", "b")],
+    );
+    let members = detect(tmp.path()).unwrap().members().unwrap();
+    let mut names: Vec<_> = members.iter().map(|m| m.name.as_str()).collect();
+    names.sort_unstable();
+    assert_eq!(names, vec!["a", "b"]);
+}
+
+#[test]
+fn leaves_out_excluded_members() {
+    let tmp = setup(
+        r#"["packages/*","!packages/skip","!./packages/old-*/"]"#,
+        &[
+            ("packages/a", "a"),
+            ("packages/skip", "skip"),
+            ("packages/old-b", "old-b"),
+        ],
+    );
+    let members = detect(tmp.path()).unwrap().members().unwrap();
+    let names: Vec<_> = members.iter().map(|m| m.name.as_str()).collect();
+    assert_eq!(names, vec!["a"]);
+}
+
+#[test]
+fn pnpm_always_lists_the_root() {
+    let tmp = setup("[]", &[("packages/a", "a")]);
+    fs::remove_file(tmp.path().join("package-lock.json")).unwrap();
+    fs::write(tmp.path().join("pnpm-lock.yaml"), "").unwrap();
+    fs::write(
+        tmp.path().join("pnpm-workspace.yaml"),
+        "packages: ['packages/*']",
+    )
+    .unwrap();
+    let members = detect(tmp.path()).unwrap().members().unwrap();
+    let names: Vec<_> = members.iter().map(|m| m.name.as_str()).collect();
+    assert_eq!(names, vec![".", "a"]);
+}
+
+#[test]
+fn globstar_covers_the_directory_it_starts_from() {
+    let tmp = setup(
+        r#"["packages/**","!**/test/**","!packages/legacy/**"]"#,
+        &[
+            ("packages/a", "a"),
+            ("packages/a/test", "test"),
+            ("packages/a/test/deep", "deep"),
+            ("packages/legacy", "legacy"),
+            ("packages/group/b", "b"),
+        ],
+    );
+    let members = detect(tmp.path()).unwrap().members().unwrap();
+    let names: Vec<_> = members.iter().map(|m| m.name.as_str()).collect();
+    assert_eq!(names, ["a", "b"]);
+}
+
+#[test]
+fn star_stops_at_one_directory() {
+    let tmp = setup(
+        r#"["packages/*"]"#,
+        &[("packages/a", "a"), ("packages/a/fixtures/b", "b")],
+    );
+    let members = detect(tmp.path()).unwrap().members().unwrap();
+    let names: Vec<_> = members.iter().map(|m| m.name.as_str()).collect();
+    assert_eq!(names, ["a"]);
+}
