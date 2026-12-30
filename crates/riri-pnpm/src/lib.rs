@@ -372,23 +372,22 @@ impl PnpmLockfile {
     }
 
     /// Resolve a dependency `(name, value)` to a node index, retrying with the
-    /// peer suffix stripped on a miss.
+    /// peer suffix stripped on a miss. The value of an `npm:` alias is itself
+    /// the key of the package it stands for.
     fn resolve_dep(
         &self,
         name: &str,
         value: &str,
         key_to_idx: &HashMap<String, usize>,
     ) -> Option<usize> {
-        if let Some(&i) = key_to_idx.get(&self.dep_key(name, value)) {
-            return Some(i);
-        }
-        let stripped = strip_peer_suffix(value);
-        if stripped != value
-            && let Some(&i) = key_to_idx.get(&self.dep_key(name, stripped))
-        {
-            return Some(i);
-        }
-        None
+        [value, strip_peer_suffix(value)]
+            .into_iter()
+            .find_map(|value| {
+                key_to_idx
+                    .get(&self.dep_key(name, value))
+                    .or_else(|| key_to_idx.get(value))
+                    .copied()
+            })
     }
 }
 
@@ -777,6 +776,35 @@ snapshots:
             .collect();
         assert!(names.contains(&"a"));
         assert!(names.contains(&"b"));
+    }
+
+    #[rstest::rstest]
+    #[case::v9("'9.0'", "bar@1.0.0")]
+    #[case::v6("'6.0'", "/bar@1.0.0")]
+    #[case::v5("5.4", "/bar/1.0.0")]
+    fn alias_resolves_to_the_package_it_stands_for(#[case] version: &str, #[case] key: &str) {
+        let section = if version == "'9.0'" {
+            "snapshots"
+        } else {
+            "packages"
+        };
+        let lock = PnpmLockfile::parse(&format!(
+            "
+lockfileVersion: {version}
+importers:
+  .:
+    dependencies:
+      my-bar: {{specifier: 'npm:bar@^1.0.0', version: {key}}}
+{section}:
+  {key}:
+    dependencies: {{nested-bar: {key}}}
+"
+        ))
+        .expect("parse");
+        let graph = lock.dep_graph(&empty_pkg()).expect("graph");
+        assert_eq!(graph.roots.len(), 1);
+        assert_eq!(graph.nodes[graph.roots[0].node].name, "bar");
+        assert_eq!(graph.nodes[0].deps.len(), 1);
     }
 
     #[test]

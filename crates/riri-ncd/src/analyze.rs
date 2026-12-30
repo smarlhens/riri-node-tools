@@ -1,7 +1,7 @@
 //! Deprecation marking, blocker analysis, and tree pruning.
 
-use crate::{DeprecationSource, Packument, PackumentVersion, SourceError};
-use riri_common::{LockGraph, LockGraphEdge, RootDepKind};
+use crate::{DeprecationSource, Packument, PackumentVersion, SourceError, package_and_range};
+use riri_common::{LockGraph, LockGraphEdge, LockGraphNode, RootDepKind};
 use riri_semver_range::ParsedRange;
 use semver::Version;
 use serde::Serialize;
@@ -312,15 +312,18 @@ fn parent_edges(
     project_name: &str,
     d: usize,
 ) -> Vec<ParentEdge> {
-    let name = &graph.nodes[d].name;
+    let LockGraphNode { name, version, .. } = &graph.nodes[d];
     let mut edges: Vec<ParentEdge> = Vec::new();
-    for &p in &parents[d] {
+    // A parent has an edge per name it declares the package under.
+    let mut seen: HashSet<usize> = HashSet::new();
+    for &p in parents[d].iter().filter(|&&p| seen.insert(p)) {
         let parent = &graph.nodes[p];
-        if let Some(range) = packuments
+        let ranges = packuments
             .get(&parent.name)
             .and_then(|pk| pk.versions.get(&parent.version))
-            .and_then(|v| v.declared_range(name))
-        {
+            .map(|v| v.declared_ranges(name, version))
+            .unwrap_or_default();
+        for range in ranges {
             edges.push(ParentEdge {
                 parent_node: Some(p),
                 name: parent.name.clone(),
@@ -334,7 +337,7 @@ fn parent_edges(
             parent_node: None,
             name: project_name.to_string(),
             version: String::new(),
-            range: r.range.clone(),
+            range: package_and_range(name, &r.range).1.to_string(),
         });
     }
     edges
@@ -504,7 +507,7 @@ fn build_node(
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
-    use riri_common::{LockGraphNode, LockGraphRoot};
+    use riri_common::LockGraphRoot;
 
     struct StubSource(HashMap<String, Packument>);
     impl DeprecationSource for StubSource {
@@ -586,6 +589,76 @@ mod tests {
         // only b survives the prune; c (non-deprecated leaf) is dropped.
         assert_eq!(a.children.len(), 1);
         assert_eq!(a.children[0].name, "b");
+    }
+
+    /// `@isaacs/cliui` declares `string-width` both ways.
+    #[test]
+    fn alias_range_decides_the_fix_of_the_version_it_installed() {
+        let graph = LockGraph {
+            nodes: vec![
+                node("cliui", "8.0.0", &[1, 2]),
+                node("width", "4.2.0", &[]),
+                node("width", "5.1.0", &[]),
+            ],
+            roots: vec![root("^8.0.0", 0)],
+        };
+        let source = stub(&[
+            (
+                "cliui",
+                r#"{"versions": {"8.0.0": {"dependencies": {"width": "^5.1.0", "width-cjs": "npm:width@^4.2.0"}}}}"#,
+            ),
+            (
+                "width",
+                r#"{"versions": {"4.2.0": {"deprecated": "gone"}, "5.1.0": {}}}"#,
+            ),
+        ]);
+        let report = analyze(&graph, "proj", &source).unwrap();
+        let finding = &report.deprecated[0];
+        assert!(!finding.update_fixable);
+        assert_eq!(finding.blockers.len(), 1);
+        assert_eq!(finding.blockers[0].requires, "^4.2.0");
+        assert_eq!(finding.blockers[0].fix_needs, "5.1.0");
+    }
+
+    /// Both names resolve to one node, which only the alias keeps deprecated.
+    #[test]
+    fn every_range_a_parent_declares_counts() {
+        let graph = LockGraph {
+            nodes: vec![node("bar", "2.0.0", &[1, 1]), node("foo", "1.0.0", &[])],
+            roots: vec![root("^2.0.0", 0)],
+        };
+        let source = stub(&[
+            (
+                "bar",
+                r#"{"versions": {"2.0.0": {"dependencies": {"foo": "^1.0.0", "foo-cjs": "npm:foo@~1.0.0"}}}}"#,
+            ),
+            (
+                "foo",
+                r#"{"versions": {"1.0.0": {"deprecated": "gone"}, "1.1.0": {}}}"#,
+            ),
+        ]);
+        let report = analyze(&graph, "proj", &source).unwrap();
+        let finding = &report.deprecated[0];
+        assert!(!finding.update_fixable);
+        let requires: Vec<_> = finding.blockers.iter().map(|b| &b.requires).collect();
+        assert_eq!(requires, ["~1.0.0"]);
+    }
+
+    #[test]
+    fn aliased_direct_dependency_is_update_fixable() {
+        for range in ["npm:foo@^1.0.0", "npm:^1.0.0", "npm:foo"] {
+            let graph = LockGraph {
+                nodes: vec![node("foo", "1.0.0", &[])],
+                roots: vec![root(range, 0)],
+            };
+            let source = stub(&[(
+                "foo",
+                r#"{"versions": {"1.0.0": {"deprecated": "gone"}, "1.1.0": {}}}"#,
+            )]);
+            let report = analyze(&graph, "proj", &source).unwrap();
+            assert!(report.deprecated[0].update_fixable, "{range}");
+            assert_eq!(report.deprecated[0].fix_version.as_deref(), Some("1.1.0"));
+        }
     }
 
     #[test]
