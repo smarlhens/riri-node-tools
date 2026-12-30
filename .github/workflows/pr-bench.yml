@@ -126,7 +126,7 @@ jobs:
         if: needs.check-cache.outputs.has-cache == 'true'
         run: |
           if [ -d /tmp/bench-baseline/criterion ]; then
-            cp -r /tmp/bench-baseline/criterion/* target/criterion/ 2>/dev/null || true
+            cp -R /tmp/bench-baseline/criterion/* target/criterion/ 2>/dev/null || true
           fi
 
       - name: Download base criterion baselines
