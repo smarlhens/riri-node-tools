@@ -81,7 +81,7 @@ Override the registry (defaults to `.npmrc`, then the public npm registry):
 ncd --registry https://registry.npmjs.org
 ```
 
-Supports `package-lock.json` (v1/v2/v3), `yarn.lock` (classic & berry), and `pnpm-lock.yaml` (v5/v6/v9), auto-detected.
+Supports `package-lock.json` (v1/v2/v3), `yarn.lock` (classic & berry), and `pnpm-lock.yaml` (lockfile format v5/v6/v9/v13, written by pnpm 5 to 13), auto-detected.
 
 Exit codes: `0` no deprecated packages · `1` deprecated packages found · `2` runtime error.
 

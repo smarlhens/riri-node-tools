@@ -1,10 +1,11 @@
-//! pnpm `pnpm-lock.yaml` parser (v5, v6, v7, v8, v9, v10, v11).
+//! pnpm `pnpm-lock.yaml` parser (v5, v6, v7, v8, v9, v10, v11, v12, v13).
 //!
 //! Parses the lockfile and exposes engine constraints per dependency
 //! via the [`LockfileEngines`] trait.
 
 #[cfg(feature = "catalog")]
 pub mod catalog;
+mod v13;
 
 use riri_common::{Engines, LockfileEngines, LockfileVersions};
 #[cfg(feature = "graph")]
@@ -14,6 +15,9 @@ use riri_common::{
 };
 use serde::Deserialize;
 use std::collections::HashMap;
+
+/// The resolved entries of each catalog, the default one as `default`.
+type Catalogs = HashMap<String, HashMap<String, ImporterDep>>;
 
 /// Errors that can occur when parsing a pnpm lockfile.
 #[derive(Debug, thiserror::Error)]
@@ -65,15 +69,18 @@ pub enum PnpmLockfile {
         packages: HashMap<String, PnpmPackageEntry>,
         importers: HashMap<String, PnpmImporter>,
     },
-    /// v9 format (lockfileVersion 9.x — pnpm v9/v10/v11).
+    /// v9 format (lockfileVersion 9.x — pnpm v9/v10/v11/v12).
     /// Engines in `packages` (keyed `name@version`, no leading `/`).
     /// `snapshots` holds per-peer-context resolved deps (the graph source).
     /// `catalogs` holds each catalog's resolutions (the default one as `default`).
+    ///
+    /// Also holds the v13 format (lockfileVersion 13.x — pnpm v13, or v12 with
+    /// `lockfile.format: v13`), which records the same in another layout.
     V9 {
         packages: HashMap<String, PnpmPackageEntry>,
         importers: HashMap<String, PnpmImporter>,
-        #[cfg(feature = "catalog")]
-        catalogs: HashMap<String, HashMap<String, ImporterDep>>,
+        #[cfg(any(feature = "catalog", feature = "graph"))]
+        catalogs: Catalogs,
         #[cfg(feature = "graph")]
         snapshots: HashMap<String, PnpmSnapshotEntry>,
     },
@@ -188,12 +195,13 @@ impl PnpmLockfile {
                 Ok(Self::V9 {
                     packages: lock.packages,
                     importers: lock.importers,
-                    #[cfg(feature = "catalog")]
+                    #[cfg(any(feature = "catalog", feature = "graph"))]
                     catalogs: lock.catalogs,
                     #[cfg(feature = "graph")]
                     snapshots: lock.snapshots,
                 })
             }
+            13 => Ok(serde_saphyr::from_str::<v13::Lockfile>(yaml_content)?.into()),
             _ => Err(PnpmParseError::UnsupportedVersion(version_str)),
         }
     }
@@ -282,6 +290,19 @@ impl LockfileVersions for PnpmLockfile {
             Self::V5 { .. } | Self::V6 { .. } => self.version_for(name),
         }
     }
+}
+
+/// The catalog entry of `name` that a `catalog:` specifier refers to.
+fn catalog_entry<'a>(
+    catalogs: &'a Catalogs,
+    specifier: &str,
+    name: &str,
+) -> Option<&'a ImporterDep> {
+    let catalog = match specifier.strip_prefix("catalog:")? {
+        "" => "default",
+        catalog => catalog,
+    };
+    catalogs.get(catalog)?.get(name)
 }
 
 /// Split a `packages`/`snapshots` key into `(name, version-with-peer-suffix)`,
@@ -664,9 +685,9 @@ struct PnpmLockPackages {
     packages: HashMap<String, PnpmPackageEntry>,
     #[serde(default)]
     importers: HashMap<String, PnpmImporter>,
-    #[cfg(feature = "catalog")]
+    #[cfg(any(feature = "catalog", feature = "graph"))]
     #[serde(default)]
-    catalogs: HashMap<String, HashMap<String, ImporterDep>>,
+    catalogs: Catalogs,
     #[cfg(feature = "graph")]
     #[serde(default)]
     snapshots: HashMap<String, PnpmSnapshotEntry>,
